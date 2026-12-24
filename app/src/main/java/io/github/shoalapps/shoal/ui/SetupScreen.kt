@@ -74,7 +74,7 @@ private fun Choice(title: String, why: String, on: Boolean, onChange: (Boolean) 
     }
 }
 
-/** What Shoal needs from Android to keep the apps updated. Everything can be skipped. */
+/** What Cuttle Apps needs from Android to keep the apps updated. Everything can be skipped. */
 @Composable
 fun SetupScreen(onDone: () -> Unit) {
     val context = LocalContext.current
@@ -87,7 +87,7 @@ fun SetupScreen(onDone: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(watcher) }
     }
     val packageUri = Uri.parse("package:${context.packageName}")
-    /** Opens the first of these pages the phone has, or else Shoal's own page in Settings. */
+    /** Opens the first of these pages the phone has, or else Cuttle Apps' own page in Settings. */
     fun open(vararg pages: Intent) {
         for (page in listOf(*pages, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))) {
             if (runCatching { context.startActivity(page) }.isSuccess) return
@@ -107,12 +107,12 @@ fun SetupScreen(onDone: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Set up Shoal", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Set up Cuttle Apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("A few things Android needs you to allow, so your apps stay up to date by themselves. You can change any of them later.", style = MaterialTheme.typography.bodyLarge)
-                Step("Install and update apps", "Lets Shoal install the apps and their updates. Without this, it can't update anything.", context.packageManager.canRequestPackageInstalls(), "Allow") {
+                Step("Install and update apps", "Lets Cuttle Apps install the apps and their updates. Without this, it can't update anything.", context.packageManager.canRequestPackageInstalls(), "Allow") {
                     open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri), Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
                 }
-                Step("Stop battery optimisation", "Android can otherwise put off Shoal's daily update check, sometimes for days.", battery(context, context.packageName), "Allow") {
+                Step("Stop battery optimisation", "Android can otherwise put off Cuttle Apps' daily update check, sometimes for days.", battery(context, context.packageName), "Allow") {
                     open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
                 Step("Notifications", "Tells you when updates are ready, or when one needs a tap.", notificationsAllowed(context), "Allow") {
@@ -123,11 +123,11 @@ fun SetupScreen(onDone: () -> Unit) {
                         Text("Updates in the background", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Choice("Update automatically", "Check once a day and download anything new", settings.autoUpdate) { v -> Graph.store.updateSettings { it.copy(autoUpdate = v) }; io.github.shoalapps.shoal.data.UpdateWorker.schedule(context) }
                         Choice("Wi-Fi only", "Turn off to allow updates on mobile data too", settings.wifiOnly) { v -> Graph.store.updateSettings { it.copy(wifiOnly = v) }; io.github.shoalapps.shoal.data.UpdateWorker.schedule(context) }
-                        Text("Android lets Shoal update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.", style = MaterialTheme.typography.bodySmall)
+                        Text("Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (others.isNotEmpty()) {
-                    Text("Your other Shoal apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Your other Cuttle apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.", style = MaterialTheme.typography.bodyMedium)
                     others.forEach { app ->
                         Step(app.name, if (battery(context, app.packageName)) "Battery optimisation is off for this app." else "Battery optimisation is on for this app.", battery(context, app.packageName), "Open ${app.name}'s page") {

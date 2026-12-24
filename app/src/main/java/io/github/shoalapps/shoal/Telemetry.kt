@@ -6,7 +6,7 @@ import android.content.Context
 import io.github.shoalapps.common.reports.ErrorReports
 
 /**
- * Shoal's error reports, handled by the shared Shoal library: only with your agreement, never your
+ * Cuttle Apps' error reports, handled by the shared Cuttle Apps library: only with your agreement, never your
  * accounts, history or anything identifying. See https://shoalapps.github.io/privacy.html
  */
 object Telemetry {
@@ -17,7 +17,7 @@ object Telemetry {
         debug = BuildConfig.DEBUG,
         translate = { AppLanguage.translate(it) },
         askTitle = "Help fix bugs?",
-        askMessage = "Shoal can send anonymous crash and error reports to Shoal (through Sentry) so problems get fixed. They include the error, the app and Android version and the phone model, never your accounts, history or anything you've looked at. You can change this in Settings.",
+        askMessage = "Cuttle Apps can send anonymous crash and error reports to its developers (through Sentry) so problems get fixed. They include the error, the app and Android version and the phone model, never your accounts, history or anything you've looked at. You can change this in Settings.",
         sendLabel = "Send reports",
         declineLabel = "No thanks",
         privacyLabel = "Privacy policy",

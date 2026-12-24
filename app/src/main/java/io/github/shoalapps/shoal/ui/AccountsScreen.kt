@@ -71,7 +71,7 @@ import io.github.shoalapps.shoal.data.Accounts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** Sign in to every service once; the Shoal apps use these accounts. */
+/** Sign in to every service once; the Cuttle apps use these accounts. */
 @Composable
 fun AccountsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -102,7 +102,7 @@ fun AccountsScreen(onBack: () -> Unit) {
         ) {
             item {
                 Text(
-                    "Sign in here once and every Shoal app uses these accounts. They stay on this phone and are only shared with apps signed by Shoal.",
+                    "Sign in here once and every Cuttle app uses these accounts. They stay on this phone and are only shared with apps signed by Cuttle Apps.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -110,7 +110,7 @@ fun AccountsScreen(onBack: () -> Unit) {
             item {
                 ServiceCard(
                     "YouTube",
-                    if (saved.signedIn(Accounts.Service.YOUTUBE)) "Signed in" + (saved.youtubeChannelName?.let { " · as $it" } ?: "") else "Angelfish: your feed, subscriptions and likes",
+                    if (saved.signedIn(Accounts.Service.YOUTUBE)) "Signed in" + (saved.youtubeChannelName?.let { " · as $it" } ?: "") else "CuttleTube: your feed, subscriptions and likes",
                     saved.signedIn(Accounts.Service.YOUTUBE),
                     onSignIn = { signingIn = Accounts.Service.YOUTUBE },
                     onSignOut = { signingOut = "YouTube" to { Accounts.signOut(Accounts.Service.YOUTUBE) } },
@@ -120,11 +120,11 @@ fun AccountsScreen(onBack: () -> Unit) {
             item {
                 ServiceCard(
                     "Bluesky",
-                    saved.blueskyHandle?.let { "Signed in as @$it" } ?: "Butterflyfish: signs in on Bluesky's own page",
+                    saved.blueskyHandle?.let { "Signed in as @$it" } ?: "CuttleFeed: signs in on Bluesky's own page",
                     saved.blueskyHandle != null,
                     onSignIn = {
                         // Bluesky sessions can't be shared between apps, so sign in where it's used:
-                        // Butterflyfish's sign-in on Bluesky's own page. Without Butterflyfish, an app password here.
+                        // CuttleFeed's sign-in on Bluesky's own page. Without CuttleFeed, an app password here.
                         val blob = listOf("io.github.shoalapps.blobfish", "io.github.shoalapps.blobfish.debug")
                             .firstOrNull { runCatching { context.packageManager.getPackageInfo(it, 0) }.isSuccess }
                         if (blob != null) runCatching {
@@ -138,9 +138,9 @@ fun AccountsScreen(onBack: () -> Unit) {
             items(listOf(Accounts.Service.TIKTOK, Accounts.Service.INSTAGRAM, Accounts.Service.X).filter { it == Accounts.Service.X || saved.signedIn(it) || clownfishInstalled(context) }) { s ->
                 ServiceCard(
                     s.title,
-                    if (saved.signedIn(s)) "Signed in" else when (s) { Accounts.Service.X -> "Butterflyfish: signs in on X's own page"; else -> "Clownfish: signs in on ${s.title}'s own page" },
+                    if (saved.signedIn(s)) "Signed in" else when (s) { Accounts.Service.X -> "CuttleFeed: signs in on X's own page"; else -> "Clownfish: signs in on ${s.title}'s own page" },
                     saved.signedIn(s),
-                    // Sign in where the account is used: Butterflyfish's X tab, Clownfish's TikTok and
+                    // Sign in where the account is used: CuttleFeed's X tab, Clownfish's TikTok and
                     // Instagram tabs. Without the app, the service's own page here.
                     onSignIn = { if (!openInApp(context, s)) signingIn = s },
                     onSignOut = { signingOut = s.title to { Accounts.signOut(s) } },
@@ -154,7 +154,7 @@ fun AccountsScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { signingOut = null },
             title = { Text("Sign out of $title?") },
-            text = { Text("Every Shoal app using this account from here will be signed out too.") },
+            text = { Text("Every Cuttle app using this account from here will be signed out too.") },
             confirmButton = { TextButton(onClick = { signOut(); signingOut = null }) { Text("Sign out") } },
             dismissButton = { TextButton(onClick = { signingOut = null }) { Text("Cancel") } },
         )
@@ -216,7 +216,7 @@ private fun clownfishInstalled(context: android.content.Context) =
     listOf("io.github.shoalapps.clownfish", "io.github.shoalapps.clownfish.debug")
         .any { runCatching { context.packageManager.getPackageInfo(it, 0) }.isSuccess }
 
-/** Opens the Shoal app that uses this account at its sign-in, if it's installed. */
+/** Opens the Cuttle app that uses this account at its sign-in, if it's installed. */
 private fun openInApp(context: android.content.Context, s: Accounts.Service): Boolean {
     val (app, activity, link) = when (s) {
         Accounts.Service.X -> Triple("io.github.shoalapps.blobfish", null, "blobfish://x")

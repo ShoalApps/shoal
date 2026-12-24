@@ -86,6 +86,18 @@ class DownloadTest {
         assertEquals(emptyList<String>(), dir.root.list()!!.toList())
     }
 
+    @Test fun aReleaseWithOnlyTheNewFileNameStillDownloads() = runBlocking {
+        val asked = mutableListOf<String>()
+        val http = client(false).newBuilder().apply { interceptors().add(0) { chain ->
+            asked += chain.request().url.toString()
+            val answer = chain.proceed(chain.request())
+            if (asked.size == 1) answer.newBuilder().code(404).build() else answer
+        } }.build()
+        val old = release.copy(apkUrl = "https://example.invalid/build-5/Angelfish.apk")
+        assertEquals("new apk", Releases.download(http, old, dir.root, allowDownload = { true }, verified = { false }) { }.readText())
+        assertEquals(listOf("https://example.invalid/build-5/Angelfish.apk", "https://example.invalid/build-5/CuttleTube.apk"), asked)
+    }
+
     @Test fun cleaningUpKeepsWhatIsStillNeeded() {
         val now = System.currentTimeMillis()
         val pkg = Catalog.video.packageName

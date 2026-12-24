@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import io.github.shoalapps.shoal.data.Settings
 
-// Fallback palette: Shoal's colour, generated with Material's colour utilities.
+// Fallback palette: Cuttle Apps' colour, generated with Material's colour utilities.
 // Used on Android 11 and below, or with dynamic colour turned off.
 private val Light = lightColorScheme(
     primary = Color(0xFF006B5E), onPrimary = Color(0xFFFFFFFF),
@@ -52,7 +52,7 @@ private val Dark = darkColorScheme(
 )
 
 /**
- * Black backgrounds for OLED screens, the same as Angelfish's. Cards and menus are neutral greys so
+ * Black backgrounds for OLED screens, the same as CuttleTube's. Cards and menus are neutral greys so
  * they still stand out; buttons and other accents keep their Material You colours.
  */
 internal fun ColorScheme.pitchBlack(): ColorScheme = copy(

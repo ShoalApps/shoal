@@ -59,10 +59,10 @@ class ShoalWidget : GlanceAppWidget() {
             val (updates, checked) = remember(refreshes.intValue) { prefs.getInt("updates", 0) to Graph.store.lastCheck }
             GlanceTheme {
                 WidgetSurface {
-                    WidgetHeader("Shoal", actionStartActivity(Intent(context, io.github.shoalapps.shoal.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
+                    WidgetHeader("Cuttle Apps", actionStartActivity(Intent(context, io.github.shoalapps.shoal.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
                     Spacer(GlanceModifier.defaultWeight())
                     Text(
-                        AppLanguage.translate(when { updates > 1 -> "$updates updates ready"; updates == 1 -> "1 update ready"; checked == 0L -> "Open Shoal to check for updates"; else -> "All your apps are up to date" }),
+                        AppLanguage.translate(when { updates > 1 -> "$updates updates ready"; updates == 1 -> "1 update ready"; checked == 0L -> "Open Cuttle Apps to check for updates"; else -> "All your apps are up to date" }),
                         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                         maxLines = 2,
                     )

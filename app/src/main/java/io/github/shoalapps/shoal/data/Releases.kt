@@ -12,7 +12,7 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 
-/** Finding, downloading and checking Shoal releases on GitHub. */
+/** Finding, downloading and checking Cuttle Apps releases on GitHub. */
 object Releases {
     data class Release(val app: ShoalApp, val build: Int, val apkUrl: String, val pageUrl: String, val channel: Channel = Channel.NIGHTLY)
 
@@ -22,6 +22,22 @@ object Releases {
     }
 
     private val chosenChannel get() = Channel.of(io.github.shoalapps.shoal.Graph.store.settings.value.channel)
+
+    /**
+     * Where an app's releases are now. GitHub sends old addresses on after an organisation or
+     * repository is renamed, but only until someone else takes the old name, so the address the
+     * last check ended up at is used from then on. What's downloaded must still have our signature.
+     */
+    private fun repoOf(app: ShoalApp): String =
+        runCatching { org.json.JSONObject(saved.getString(app.packageName, null) ?: "").getString("page") }.getOrNull()?.let(::repoIn) ?: app.repo
+
+    /** "owner/name" from a release page's address, or null if it isn't one. */
+    internal fun repoIn(page: String): String? =
+        Regex("""https://github\.com/([\w.-]+/[\w.-]+)/releases/.*""").matchEntire(page)?.groupValues?.get(1)
+
+    /** The website, which moves with the GitHub organisation. */
+    fun website(): String = siteOf(repoOf(Catalog.manager))
+    internal fun siteOf(repo: String) = "https://${repo.substringBefore('/').lowercase()}.github.io"
 
     private val saved get() = io.github.shoalapps.shoal.Graph.app.getSharedPreferences("offline-releases", Context.MODE_PRIVATE)
     /** The release found by the last check, if that was for the channel chosen now. */
@@ -48,7 +64,7 @@ object Releases {
     ): Release? = withContext(Dispatchers.IO) {
         if (!NetworkPolicy.allowed()) return@withContext cached(app, channel)
         if (channel != Channel.NIGHTLY) return@withContext forChannel(http, app, channel)?.also(::remember)
-        val (tag, page) = latestTag(http, app.repo) ?: return@withContext null
+        val (tag, page) = (latestTag(http, repoOf(app)) ?: latestTag(http, app.repo)) ?: return@withContext null
         val build = buildOf(tag) ?: return@withContext null
         // Asks for the APK at the release's real address, so a renamed repository costs no redirect.
         val repo = page.substringAfter("github.com/").substringBefore("/releases/")
@@ -75,7 +91,7 @@ object Releases {
 
     /** Beta and Stable need each build's age, which only the API gives. */
     private fun forChannel(http: OkHttpClient, app: ShoalApp, channel: Channel): Release? {
-        val request = Request.Builder().url("https://api.github.com/repos/${app.repo}/releases?per_page=$LISTED").build()
+        val request = Request.Builder().url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=$LISTED").build()
         val builds = http.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "Couldn't reach GitHub" }
             val entries = org.json.JSONArray(response.body?.string() ?: error("Couldn't reach GitHub"))
@@ -85,7 +101,7 @@ object Releases {
                 if (e.optBoolean("draft")) return@mapNotNull null
                 val published = runCatching { java.time.Instant.parse(e.optString("published_at")).toEpochMilli() }.getOrNull() ?: return@mapNotNull null
                 val assets = e.optJSONArray("assets")
-                val apk = assets?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("name") == app.asset }?.optString("browser_download_url") }
+                val apk = assets?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("name") in listOf(app.asset, app.newAsset) }?.optString("browser_download_url") }
                 PublishedBuild(build, published, e.optBoolean("prerelease"), apk, e.optString("html_url"))
             }
         }
@@ -103,7 +119,7 @@ object Releases {
     suspend fun notes(http: OkHttpClient, app: ShoalApp, includePrereleases: Boolean = false): List<Note> = withContext(Dispatchers.IO) {
         check(NetworkPolicy.allowed()) { "Release notes need an allowed network" }
         val request = Request.Builder()
-            .url("https://api.github.com/repos/${app.repo}/releases?per_page=30")
+            .url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=30")
             .build()
         http.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "Couldn't load release notes" }
@@ -130,7 +146,7 @@ object Releases {
     /** Our own heading above these already says this. */
     private val notesHeading = Regex("""^#{1,6}[ \t]+What['’]s new[ \t]*(\n|$)""", RegexOption.IGNORE_CASE)
 
-    /** The closing "Install Shoal.apk below. …", which older releases have as their whole description. */
+    /** The closing "Install CuttleApps.apk below. …", which older releases have as their whole description. */
     private val installParagraph = Regex("""(^|\n[ \t]*\n)[ \t]*Install `?[\w\-]+\.apk`? below[.,][^\n]*$""")
 
     /** The installed build (version code), or null if the app isn't installed. */
@@ -140,7 +156,7 @@ object Releases {
 
     /**
      * Clears out downloads nothing needs any more: APKs no newer than what's installed, and part
-     * files left behind when Android stopped Shoal. Recent part files may still be in use.
+     * files left behind when Android stopped Cuttle Apps. Recent part files may still be in use.
      */
     fun cleanUp(dir: File, installed: Map<String, Int>, now: Long) {
         for (file in dir.listFiles().orEmpty()) {
@@ -162,9 +178,14 @@ object Releases {
         check(allowDownload()) { "Download paused. Connect to an allowed network; Data Saver takes precedence." }
         val partial = File.createTempFile("${release.app.packageName}-${release.build}-", ".part", dir)
         try {
-            val call = http.newCall(Request.Builder().url(release.apkUrl).build())
-            onCall(call)
-            call.execute().use { resp ->
+            fun get(url: String) = http.newCall(Request.Builder().url(url).build()).also(onCall).execute()
+            var answer = get(release.apkUrl)
+            val renamed = release.app.newAsset?.let { release.apkUrl.substringBeforeLast('/') + "/" + it }
+            if (answer.code == 404 && renamed != null && renamed != release.apkUrl) {
+                answer.close()
+                answer = get(renamed)
+            }
+            answer.use { resp ->
                 check(resp.isSuccessful) { "Download failed (${resp.code})" }
                 val body = resp.body ?: error("Empty download")
                 val total = body.contentLength().takeIf { it > 0 }
@@ -194,7 +215,7 @@ object Releases {
     }
 
     /**
-     * Checks a downloaded APK is the app it should be and is signed with the Shoal release key.
+     * Checks a downloaded APK is the app it should be and is signed with the Cuttle Apps release key.
      * Returns why not, or null when it's fine.
      */
     fun verify(context: Context, apk: File, app: ShoalApp): String? {
@@ -209,7 +230,7 @@ object Releases {
             @Suppress("DEPRECATION") info.signatures
         } ?: return "The download isn't signed"
         val ok = certs.any { sha256(it.toByteArray()) == Catalog.RELEASE_CERT_SHA256 }
-        return if (ok) null else "The download isn't signed by Shoal, so it wasn't installed"
+        return if (ok) null else "The download isn't signed by Cuttle Apps, so it wasn't installed"
     }
 
     fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02X".format(it) }

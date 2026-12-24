@@ -48,7 +48,7 @@ class ManagerApp : Application() {
         io.github.shoalapps.shoal.data.Accounts.init(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(UpdateWorker.CHANNEL, io.github.shoalapps.shoal.AppLanguage.translate("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "New versions of Shoal apps"
+                description = "New versions of Cuttle apps"
             },
         )
         UpdateWorker.schedule(this)
@@ -304,7 +304,7 @@ object Graph {
     /** Noted before Android gets the install, so its answer can't arrive first. */
     internal fun willWait(pkg: String, session: Int) { waiting[pkg] = session }
 
-    /** Installs Shoal gave up on itself. Android reports those as cancelled, which isn't news. */
+    /** Installs Cuttle Apps gave up on itself. Android reports those as cancelled, which isn't news. */
     private val abandoned = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
 
     internal fun gaveUpOn(session: Int) = session in abandoned
@@ -347,7 +347,7 @@ object Graph {
     }
 
     /**
-     * Android wants to ask about an install the daily check started while Shoal isn't on screen.
+     * Android wants to ask about an install the daily check started while Cuttle Apps isn't on screen.
      * Drops it, so the check reports it as an update to tap instead. Returns whether it did.
      */
     internal fun leaveForLater(pkg: String): Boolean {
@@ -373,7 +373,7 @@ object Graph {
     }
 
     /**
-     * Records installs that finished while Shoal wasn't running, such as Shoal updating itself,
+     * Records installs that finished while Cuttle Apps wasn't running, such as Cuttle Apps updating itself,
      * which Android stops before it can report back.
      */
     fun settleAttempts() {

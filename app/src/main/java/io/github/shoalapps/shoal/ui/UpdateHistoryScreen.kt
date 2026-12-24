@@ -39,9 +39,10 @@ import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.common.ui.LocalisedIcon as Icon
 import io.github.shoalapps.common.ui.LocalisedText as Text
+import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.HistoryEntry
 
-/** Every install, update and failure Shoal has recorded on this phone, newest first. */
+/** Every install, update and failure Cuttle Apps has recorded on this phone, newest first. */
 @Composable
 fun UpdateHistoryScreen(onBack: () -> Unit) {
     val history by Graph.store.history.collectAsState()
@@ -116,7 +117,7 @@ private fun HistoryRow(entry: HistoryEntry) {
                 tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
         },
-        headlineContent = { Text(entry.name, localise = false) },
+        headlineContent = { Text(Catalog.of(entry.packageName)?.name ?: entry.name, localise = false) },
         supportingContent = {
             androidx.compose.foundation.layout.Column {
                 Text(details, localise = false)

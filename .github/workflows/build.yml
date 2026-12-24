@@ -49,12 +49,17 @@ jobs:
         run: ./gradlew assembleRelease testDebugUnitTest --stacktrace
 
       - name: Publish release
-        run: cp app/build/outputs/apk/release/app-release.apk Shoal.apk
+        # Shoal.apk is the same file, for installed copies and links from before the rename.
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk CuttleApps.apk
+          cp CuttleApps.apk Shoal.apk
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Shoal build ${{ github.run_number }}
+          name: Cuttle Apps build ${{ github.run_number }}
           body_path: ${{ runner.temp }}/release-notes.md
-          files: Shoal.apk
+          files: |
+            CuttleApps.apk
+            Shoal.apk
           make_latest: true

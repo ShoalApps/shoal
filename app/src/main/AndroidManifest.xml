@@ -3,7 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Installing Shoal apps from their GitHub releases. Without Shizuku or root, Android asks first. -->
+    <!-- Installing Cuttle apps from their GitHub releases. Without Shizuku or root, Android asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets an update install without asking on Android 12+, once the Manager installed that app. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- Only the Shoal apps (and Shizuku) need to be visible to the Manager. -->
+    <!-- Only the Cuttle apps (and Shizuku) need to be visible. -->
     <queries>
         <package android:name="io.github.shoalapps.swordfish" />
         <package android:name="io.github.shoalapps.anglerfish" />
@@ -61,7 +61,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The other Shoal apps' "Check for updates" opens this, naming themselves. -->
+            <!-- The other Cuttle apps' "Check for updates" opens this, naming themselves. -->
             <intent-filter>
                 <action android:name="io.github.shoalapps.shoal.CHECK_UPDATES" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -85,7 +85,7 @@
             android:exported="true"
             android:permission="io.github.shoalapps.permission.ACCOUNTS" />
         <!-- Home-screen widget. -->
-        <receiver android:name=".widget.ShoalWidgetReceiver" android:exported="false" android:label="Shoal">
+        <receiver android:name=".widget.ShoalWidgetReceiver" android:exported="false" android:label="Cuttle Apps">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -45,7 +45,7 @@ def main():
 
     markdown = "## What's new\n\n" + "\n".join(bullets)
     markdown += (
-        "\n\nInstall Shoal.apk below. Shoal installs and updates the Shoal apps. "
+        "\n\nInstall CuttleApps.apk below. Cuttle Apps, formerly Shoal, installs and updates the Cuttle apps. "
         "Free software under the GPL-3.0.\n"
     )
     Path(body_path).write_text(markdown, encoding="utf-8")

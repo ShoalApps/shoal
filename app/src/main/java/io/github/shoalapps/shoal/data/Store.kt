@@ -88,7 +88,7 @@ class Store(context: Context) {
     @Synchronized
     fun setAttempt(packageName: String, attempt: Attempt?) {
         attemptsCache = if (attempt == null) attemptsCache - packageName else attemptsCache + (packageName to attempt)
-        // Written straight away: Shoal updating itself is stopped by Android part-way through.
+        // Written straight away: Cuttle Apps updating itself is stopped by Android part-way through.
         prefs.edit().putString("attempts", json.encodeToString(attemptsSerializer, attemptsCache)).commit()
     }
 }

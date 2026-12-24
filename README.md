@@ -1,25 +1,25 @@
-<p align="center"><a href="https://shoalapps.github.io/"><img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/assets/readme/shoal.svg" alt="Shoal - a Shoal app, with the rest of the Shoal family" width="100%"></a></p>
+<p align="center"><a href="https://shoalapps.github.io/"><img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/assets/readme/shoal.svg" alt="Cuttle Apps - a Cuttle app, with the rest of the Cuttle family" width="100%"></a></p>
 
-Installs and updates the [Shoal](https://shoalapps.github.io) apps (Squill, Angelfish and Butterflyfish) from
+Cuttle Apps, formerly Shoal, installs and updates the [Cuttle](https://shoalapps.github.io) apps (CuttleNotes, CuttleTube and CuttleFeed) from
 their GitHub releases, and keeps itself up to date too.
 
 - **One place for every app**: what's installed, what's new, install, update, open or uninstall.
 - **Silent updates with Shizuku or root**: once a day it checks for new versions and installs them in
   the background. Without either, Android asks before each install, except that on Android 12 and
-  later, apps the Manager installed can update without asking.
-- **Only Shoal's apps**: every download is checked for the right package name and the Shoal
+  later, apps it installed can update without asking.
+- **Only the Cuttle apps**: every download is checked for the right package name and the Cuttle Apps
   release signature before anything installs it, so a tampered file is refused even with root.
 - **Set up once**: a setup screen covers installing, battery optimisation, notifications and background updates.
 - **Keep a version**: hold any app on the version it's on while the others update.
 - **Release channels**: Settings → Release channel picks Nightly (every build, the default), Beta (builds out for two days) or Stable (builds out for a week). Mark a GitHub release as a pre-release to keep it off Beta and Stable. A slower channel never downgrades; apps wait until it catches up.
 - **Your data, your say**: downloads wait for Wi-Fi unless you agree to use mobile data, and can be cancelled part-way.
 - **Update history**: Settings → Update history lists every install, update and failure on the phone, with builds, reasons and which ones the daily check did by itself.
-- **Sign in once**: sign-ins can be shared with the other Shoal apps on the phone.
-- The other Shoal apps' **Check for updates** opens the Manager.
+- **Sign in once**: sign-ins can be shared with the other Cuttle apps on the phone.
+- The other Cuttle apps' **Check for updates** opens Cuttle Apps.
 
 ## Getting it
 
-Every push to `main` builds a signed release. Install `Shoal.apk` from the newest
+Every push to `main` builds a signed release. Install `CuttleApps.apk` from the newest
 [release](https://github.com/ShoalApps/shoal/releases/latest).
 
 ## Shevery (or Shizuku)
@@ -28,7 +28,7 @@ Every push to `main` builds a signed release. Install `Shoal.apk` from the newes
 
 
 [Shizuku](https://shizuku.rikka.app) lets apps use system features without root. Start it (wireless
-debugging on Android 11+, or adb), tap **Allow Shizuku** in the Manager, and updates become silent.
+debugging on Android 11+, or adb), tap **Allow Shizuku** in Cuttle Apps, and updates become silent.
 Shizuku's API is used under the Apache License 2.0.
 
 ## Licence
@@ -41,11 +41,11 @@ No ads, no tracking, nothing sent to us unless you agree to anonymous error repo
 
 ## Support
 
-Shoal is free, open source and has no ads. If you'd like to help it keep going, you can [support Shoal on Liberapay](https://liberapay.com/ShoalApps).
+Cuttle Apps is free, open source and has no ads. If you'd like to help it keep going, you can [support Cuttle Apps on Liberapay](https://liberapay.com/ShoalApps).
 
 ## Release notes
 
-Open **What's new** from an app card in Shoal to read its GitHub release notes in place. Shoal shows the newest stable APK build first, with older entries from the recent releases behind **Show more history**. Before a release, put user-facing changes in `app/src/main/assets/whats-new.json`; `ci/release_notes.py` writes them to the GitHub release, or lists the commit titles if that file hasn't changed. Empty notes and standard install text display **Minor bug fixes**.
+Open **What's new** from an app card in Cuttle Apps to read its GitHub release notes in place. Cuttle Apps shows the newest stable APK build first, with older entries from the recent releases behind **Show more history**. Before a release, put user-facing changes in `app/src/main/assets/whats-new.json`; `ci/release_notes.py` writes them to the GitHub release, or lists the commit titles if that file hasn't changed. Empty notes and standard install text display **Minor bug fixes**.
 
 ## App language
 

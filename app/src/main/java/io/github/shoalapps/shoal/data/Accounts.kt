@@ -23,7 +23,7 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /**
- * One place to sign in to everything. The Shoal apps read these through [AccountsProvider]
+ * One place to sign in to everything. The Cuttle apps read these through [AccountsProvider]
  * (signature-protected, so only apps signed with the same key can).
  *
  * - YouTube, TikTok, Instagram and X are website sign-ins, kept as their cookies.
@@ -171,7 +171,7 @@ object Accounts {
         channelsIn(root)
     }
 
-    /** Accounts in an accounts_list answer; the same reading Angelfish uses. */
+    /** Accounts in an accounts_list answer; the same reading CuttleTube uses. */
     fun channelsIn(root: JsonElement): List<Channel> {
         val out = mutableListOf<Channel>()
         fun walk(el: JsonElement?) {
