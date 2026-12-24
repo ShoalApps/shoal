@@ -56,6 +56,18 @@ class ReleasesTest {
         assertEquals("build-66", Releases.latestTag(http, "ShoalApps/swordfish")?.first)
     }
 
+    @Test fun aRenamedOrganisationIsFollowed() {
+        assertEquals("NewName/cuttletube", Releases.repoIn("https://github.com/NewName/cuttletube/releases/tag/build-5"))
+        assertNull(Releases.repoIn("https://example.com/NewName/cuttletube/releases/tag/build-5"))
+        assertNull(Releases.repoIn(""))
+        assertEquals("https://newname.github.io", Releases.siteOf("NewName/shoal"))
+    }
+
+    @Test fun installTextIsLeftOutUnderTheNewNamesToo() {
+        assertNull(Releases.releaseMessage("Install CuttleApps.apk below. Cuttle Apps, formerly Shoal, installs and updates the Cuttle apps. Free software under the GPL-3.0."))
+        assertEquals("- A fix", Releases.releaseMessage("## What's new\n\n- A fix\n\nInstall `CuttleTube.apk` below. CuttleTube, formerly Angelfish, is free software under the GPL-3.0 and is not affiliated with Google or YouTube."))
+    }
+
     @Test fun anEndlessRedirectGivesUpAndAMissingOneIsNoRelease() {
         val loop = github("https://github.com/A/b/releases/latest" to "https://github.com/A/b/releases/latest")
         assertNull(Releases.latestTag(loop, "A/b"))

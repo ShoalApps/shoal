@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.github.shoalapps.shoal.AppState
 import io.github.shoalapps.shoal.Graph
+import io.github.shoalapps.shoal.R
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.NetworkPolicy
@@ -112,7 +113,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         val i = Catalog.apps.indexOfFirst { it.packageName == highlight }
         if (i >= 0) listState.animateScrollToItem(i + 2)
     }
-    // What to do once you agree to use mobile data, when Shoal is set to Wi-Fi only.
+    // What to do once you agree to use mobile data, when Cuttle Apps is set to Wi-Fi only.
     var askMobileData by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun download(start: (Boolean) -> Unit) {
         if (NetworkPolicy.needsMobileData()) askMobileData = { start(true) } else start(false)
@@ -122,7 +123,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Shoal", fontWeight = FontWeight.Bold) },
+                title = { Text("Cuttle Apps", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = { scope.launch { Graph.check() } }) { Icon(Icons.Rounded.Refresh, "Check for updates") }
                     IconButton(onClick = onAccounts) { Icon(Icons.Rounded.AccountCircle, "Accounts") }
@@ -162,14 +163,14 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         AlertDialog(
             onDismissRequest = { askMobileData = null },
             title = { Text("Use mobile data?") },
-            text = { Text("Shoal is set to download only on Wi-Fi. You can use mobile data just this once.") },
+            text = { Text("Cuttle Apps is set to download only on Wi-Fi. You can use mobile data just this once.") },
             confirmButton = { TextButton(onClick = { askMobileData = null; start() }) { Text("Download") } },
             dismissButton = { TextButton(onClick = { askMobileData = null }) { Text("Cancel") } },
         )
     }
 }
 
-/** When Shoal last heard from GitHub, kept up to date while it's on screen. */
+/** When Cuttle Apps last heard from GitHub, kept up to date while it's on screen. */
 @Composable
 private fun LastChecked(time: Long) {
     if (time <= 0) return
@@ -203,8 +204,8 @@ private fun MethodCard(preferred: String, shizuku: Installer.ShizukuState, key: 
             )
             Text(
                 when (method) {
-                    Installer.Method.SHIZUKU, Installer.Method.ROOT -> "New versions install in the background, checked against Shoal's signature first."
-                    else -> "Android confirms each install. On Android 12 and later, apps the Manager installed can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root."
+                    Installer.Method.SHIZUKU, Installer.Method.ROOT -> "New versions install in the background, checked against Cuttle Apps' signature first."
+                    else -> "Android confirms each install. On Android 12 and later, apps installed from here can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp),
@@ -259,12 +260,13 @@ private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                 if (icon != null) {
                     Image(icon.toBitmap(144, 144).asImageBitmap(), null, Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)))
                 } else {
-                    // Each app's fish, in its own colours.
-                    BubblingFish(app.repo)
+                    // Each app's cuttlefish, in its own colours.
+                    BubblingIcon(app)
                 }
                 Column(Modifier.padding(start = 16.dp).weight(1f)) {
                     Text(app.name, localise = false, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(app.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    app.formerly?.let { Text("Formerly $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text(
                         versionLine(state),
                         style = MaterialTheme.typography.labelMedium,
@@ -315,7 +317,7 @@ private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                 }
             }
             if (app == Catalog.manager && (held || menu)) {
-                Text("Keeping Shoal on this version means it won't get fixes.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                Text("Keeping Cuttle Apps on this version means it won't get fixes.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
             }
             state.progress?.let { p ->
                 Column(Modifier.padding(top = 12.dp)) {
@@ -357,12 +359,12 @@ private fun versionLine(s: AppState): String = when {
     else -> "Build ${s.installed}"
 }
 
-/** Each app's icon as (tile, fish), by repository name. */
-private fun fishIcon(repo: String): Pair<Int, Int> = when (repo.substringAfter('/')) {
-    "angelfish" -> io.github.shoalapps.shoal.R.drawable.fish_angelfish_tile to io.github.shoalapps.shoal.R.drawable.fish_angelfish
-    "butterflyfish" -> io.github.shoalapps.shoal.R.drawable.fish_butterflyfish_tile to io.github.shoalapps.shoal.R.drawable.fish_butterflyfish
-    "squill" -> io.github.shoalapps.shoal.R.drawable.fish_squill_tile to io.github.shoalapps.shoal.R.drawable.fish_squill
-    else -> io.github.shoalapps.shoal.R.drawable.fish_shoal_tile to io.github.shoalapps.shoal.R.drawable.fish_shoal
+/** Each app's icon as (tile, cuttlefish). */
+private fun cuttleIcon(app: ShoalApp): Pair<Int, Int> = when (app) {
+    Catalog.video -> R.drawable.app_cuttletube_tile to R.drawable.app_cuttletube
+    Catalog.social -> R.drawable.app_cuttlefeed_tile to R.drawable.app_cuttlefeed
+    Catalog.reminders -> R.drawable.app_cuttlenotes_tile to R.drawable.app_cuttlenotes
+    else -> R.drawable.app_cuttleapps_tile to R.drawable.app_cuttleapps
 }
 
 /**
@@ -370,8 +372,8 @@ private fun fishIcon(repo: String): Pair<Int, Int> = when (repo.substringAfter('
  * bubbles rising out of it. Nothing happens if animations are off.
  */
 @Composable
-private fun BubblingFish(repo: String) {
-    val (tile, fish) = fishIcon(repo)
+private fun BubblingIcon(app: ShoalApp) {
+    val (tile, cuttlefish) = cuttleIcon(app)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -385,7 +387,7 @@ private fun BubblingFish(repo: String) {
         }
     }
     val bubbles = remember(burst) {
-        val random = kotlin.random.Random(burst + repo.hashCode())
+        val random = kotlin.random.Random(burst + app.repo.hashCode())
         List(7) { Bubble(.15f + .7f * random.nextFloat(), .35f * random.nextFloat(), 1.5f + 2.5f * random.nextFloat(), .35f + .65f * random.nextFloat(), random.nextFloat() * 6.28f) }
     }
     val ring = MaterialTheme.colorScheme.primary
@@ -416,7 +418,7 @@ private fun BubblingFish(repo: String) {
             contentAlignment = Alignment.Center,
         ) {
             Image(painterResource(tile), null, Modifier.requiredSize(76.dp))
-            Image(painterResource(fish), null, Modifier.requiredSize(76.dp))
+            Image(painterResource(cuttlefish), null, Modifier.requiredSize(76.dp))
         }
         Canvas(Modifier.matchParentSize()) {
             val t = time.value

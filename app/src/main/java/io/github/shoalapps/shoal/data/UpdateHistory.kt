@@ -21,7 +21,7 @@ data class HistoryEntry(
     enum class Kind { INSTALLED, UPDATED, FAILED }
 }
 
-/** An install that has started but not yet finished, kept so its result can still be recorded if Shoal restarts. */
+/** An install that has started but not yet finished, kept so its result can still be recorded if Cuttle Apps restarts. */
 @Serializable
 data class Attempt(val fromBuild: Int?, val toBuild: Int?, val started: Long, val background: Boolean = false)
 
@@ -36,7 +36,7 @@ object UpdateHistory {
         if (isRepeat(entries, entry)) entries else (listOf(entry) + entries).take(limit)
 
     /**
-     * Whether this success was already recorded: Shoal can notice a finished install when it
+     * Whether this success was already recorded: Cuttle Apps can notice a finished install when it
      * starts again, and Android can then report the same install a moment later.
      */
     fun isRepeat(entries: List<HistoryEntry>, entry: HistoryEntry): Boolean {
@@ -68,7 +68,7 @@ object UpdateHistory {
     )
 
     /**
-     * What to do with an unfinished install when Shoal starts again, for example after Shoal
+     * What to do with an unfinished install when Cuttle Apps starts again, for example after Cuttle Apps
      * updated itself and Android restarted it: record it as installed once the new build is on
      * the phone, give up on it after a day, and otherwise keep waiting.
      */

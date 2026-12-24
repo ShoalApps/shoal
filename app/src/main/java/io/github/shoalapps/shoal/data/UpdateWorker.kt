@@ -22,7 +22,7 @@ import io.github.shoalapps.shoal.R
 import java.util.concurrent.TimeUnit
 
 /**
- * Once a day: checks every installed Shoal app for a newer release. With Shizuku or root it
+ * Once a day: checks every installed Cuttle app for a newer release. With Shizuku or root it
  * installs them silently; otherwise it posts a notification to install with a tap.
  */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -53,8 +53,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             when {
                 left.isEmpty() -> notify("Updated ${updated.joinToString { it.name }}", null)
                 else -> notify(
-                    if (left.size == 1) "${left[0].name} has an update" else "${left.size} Shoal updates",
-                    "Tap to install. With Shizuku or root, the Manager can do this for you.",
+                    if (left.size == 1) "${left[0].name} has an update" else "${left.size} app updates",
+                    "Tap to install. With Shizuku or root, Cuttle Apps can do this for you.",
                 )
             }
         }
@@ -66,7 +66,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_mono)
+            .setSmallIcon(R.drawable.ic_stat_cuttle)
             .setContentTitle(AppLanguage.translate(title))
             .apply { if (text != null) setContentText(AppLanguage.translate(text)) }
             .setContentIntent(open)

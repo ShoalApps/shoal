@@ -7,7 +7,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 
-/** The shortcuts shown when you hold Shoal's icon in the launcher. */
+/** The shortcuts shown when you hold Cuttle Apps' icon in the launcher. */
 object Shortcuts {
     /** Publishes them in the app's language. Reads the translations, so call it off the main thread. */
     fun publish(context: Context) {

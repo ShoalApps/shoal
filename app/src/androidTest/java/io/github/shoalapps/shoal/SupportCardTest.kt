@@ -23,10 +23,10 @@ class SupportCardTest {
         var donated = 0
         compose.setContent {
             MaterialTheme {
-                SupportCard("Support Shoal", "Keeps it going.", "Donate", "Donate on Liberapay", Icons.Rounded.Favorite) { donated++ }
+                SupportCard("Support Cuttle Apps", "Keeps it going.", "Donate", "Donate on Liberapay", Icons.Rounded.Favorite) { donated++ }
             }
         }
-        compose.onNodeWithText("Support Shoal").assertIsDisplayed()
+        compose.onNodeWithText("Support Cuttle Apps").assertIsDisplayed()
         compose.onNodeWithText("Donate").performClick()
         compose.runOnIdle { assertEquals(1, donated) }
     }

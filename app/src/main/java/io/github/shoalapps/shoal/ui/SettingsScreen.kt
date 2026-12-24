@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.shoalapps.shoal.Graph
+import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.UpdateWorker
 import androidx.compose.material.icons.rounded.Favorite
 import io.github.shoalapps.common.ui.SupportCard
@@ -68,7 +69,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
         LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).wrapContentWidth().widthIn(max = 720.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
             item(key = "support") {
                 SupportCard(
-                    title = AppLanguage.text("Support Shoal"),
+                    title = AppLanguage.text("Support Cuttle Apps"),
                     description = AppLanguage.text("Free, open source and ad-free. Donations on Liberapay keep it going."),
                     donateLabel = AppLanguage.text("Donate"),
                     onDonateLabel = "Donate on Liberapay",
@@ -96,7 +97,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
                 }
             }
             group("Background updates") {
-                row { sh -> Link("Set up Shoal", "Battery, background updates and permissions", sh) { onSetup() } }
+                row { sh -> Link("Set up Cuttle Apps", "Battery, background updates and permissions", sh) { onSetup() } }
                 row { sh -> Link("Update history", "Installs, updates and failures", sh) { onHistory() } }
                 row { sh ->
                     Toggle("Update automatically", "Check once a day; install silently with Shevery (or Shizuku) or root, otherwise notify", s.autoUpdate, sh) { v ->
@@ -120,11 +121,11 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
             }
             group("About") {
                 if (io.github.shoalapps.shoal.Telemetry.available) row { sh -> Toggle("Send error reports", "Anonymous crash and error reports help fix bugs. Never your accounts or history.", io.github.shoalapps.shoal.Telemetry.enabled, sh) { v -> io.github.shoalapps.shoal.Telemetry.setEnabled(context, v) } }
-                row { sh -> Link("Privacy policy", "What Shoal sends, and to whom", sh) { open("https://shoalapps.github.io/privacy.html") } }
-                row { sh -> Link("Legal", "Licences, trademarks and notices", sh) { open("https://shoalapps.github.io/legal.html") } }
-                row { sh -> Link("Shoal $version", "github.com/ShoalApps/shoal", sh) { open("https://github.com/ShoalApps/shoal") } }
-                row { sh -> Link("Shoal", "shoalapps.github.io: all the apps and their credits", sh) { open("https://shoalapps.github.io") } }
-                row { sh -> Link("GNU GPL v3 or later", "Free software. Installs only apps signed by Shoal.", sh) { open("https://www.gnu.org/licenses/gpl-3.0.html") } }
+                row { sh -> Link("Privacy policy", "What Cuttle Apps sends, and to whom", sh) { open(Releases.website() + "/privacy.html") } }
+                row { sh -> Link("Legal", "Licences, trademarks and notices", sh) { open(Releases.website() + "/legal.html") } }
+                row { sh -> Link("Cuttle Apps $version", "Source code", sh) { open("https://github.com/ShoalApps/shoal") } }
+                row { sh -> Link("Cuttle Apps", "All the apps and their credits", sh) { open(Releases.website()) } }
+                row { sh -> Link("GNU GPL v3 or later", "Free software. Installs only apps signed by Cuttle Apps.", sh) { open("https://www.gnu.org/licenses/gpl-3.0.html") } }
                 row { sh -> Link("Shevery", "Recommended for silent updates: a Material 3 fork of Shizuku, Apache License 2.0", sh) { open("https://github.com/HmnDev-Tech/shevery") } }
                 row { sh -> Link("Shizuku API", "Apache License 2.0, by RikkaApps", sh) { open("https://github.com/RikkaApps/Shizuku-API") } }
             }
@@ -132,7 +133,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
     }
 }
 
-// The settings tiles come from the shared Shoal library (shoal-expressive), so every app looks the same.
+// The settings tiles come from the shared Cuttle Apps library (shoal-expressive), so every app looks the same.
 private fun LazyListScope.group(title: String, build: SettingsGroupBuilder.() -> Unit) = settingsGroup(title, build = build)
 
 @Composable

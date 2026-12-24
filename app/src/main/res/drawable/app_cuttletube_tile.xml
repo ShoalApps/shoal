@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- CuttleTube, from the icon set drawn by scripts/draw-icons.py in the website's repo. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FFFFE1DF" android:pathData="M0,0 H108 V108 H0 Z"/>
-    <path android:fillColor="#FFDD4649" android:pathData="M36,33 H72 A13,13 0 0 1 85,46 V62 A13,13 0 0 1 72,75 H36 A13,13 0 0 1 23,62 V46 A13,13 0 0 1 36,33 Z"/>
+    <path android:fillColor="#FFDD4649" android:fillType="evenOdd" android:pathData="M37,32L71,32Q85,32 85,46L85,62Q85,76 71,76L37,76Q23,76 23,62L23,46Q23,32 37,32Z"/>
 </vector>
