@@ -3,6 +3,10 @@ package io.github.shoalapps.shoal
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.Releases
 import java.io.IOException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
@@ -63,6 +67,35 @@ class DownloadTest {
         assertEquals("new apk", result.readText())
         assertEquals(listOf(existing.name), dir.root.list()!!.toList())
     }
+
+    @Test fun progressCountsBytesAgainstTheTotal() = runBlocking {
+        val seen = mutableListOf<Releases.Progress>()
+        Releases.download(client(false), release, dir.root, allowDownload = { true }, verified = { false }) { seen += it }
+        assertEquals(listOf(Releases.Progress(7, 7)), seen)
+        assertEquals(1f, seen.last().fraction)
+        assertEquals(0f, Releases.Progress(7, null).fraction)
+    }
+
+    @Test fun cancellingStopsTheTransferAndLeavesNothingBehind() = runBlocking {
+        val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val self = coroutineContext.job
+            Releases.download(client(false), release, dir.root, allowDownload = { true }, verified = { false }) { self.cancel() }
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(emptyList<String>(), dir.root.list()!!.toList())
+    }
+
+    @Test fun cleaningUpKeepsWhatIsStillNeeded() {
+        val now = System.currentTimeMillis()
+        val pkg = Catalog.video.packageName
+        val names = listOf("$pkg-4.apk", "$pkg-5.apk", "$pkg-6.apk", "${Catalog.social.packageName}-3.apk", "old.part", "new.part", "other.txt")
+        names.forEach { dir.root.resolve(it).writeText("x") }
+        dir.root.resolve("old.part").setLastModified(now - 2 * 24 * 60 * 60 * 1000L)
+        Releases.cleanUp(dir.root, mapOf(pkg to 5), now)
+        assertEquals(setOf("$pkg-6.apk", "${Catalog.social.packageName}-3.apk", "new.part", "other.txt"), dir.root.list()!!.toSet())
+    }
+
     @Test fun verifiedCachedInstallerWorksWithNetworkDisallowed() = runBlocking {
         val existing = dir.root.resolve(Catalog.video.packageName + "-5.apk").apply { writeText("verified apk") }
         val noNetwork = OkHttpClient.Builder().addInterceptor { error("Offline installation accessed the network") }.build()

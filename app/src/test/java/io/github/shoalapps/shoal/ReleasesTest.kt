@@ -71,6 +71,13 @@ class ReleasesTest {
         assert(!process.isAlive || process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS))
     }
 
+    @Test fun aRootPromptNobodyAnswersGivesUp() {
+        val installer = io.github.shoalapps.shoal.data.Installer
+        assertEquals(false, installer.rootAnswers(ProcessBuilder("sleep", "60").start(), 300))
+        assertEquals(true, installer.rootAnswers(ProcessBuilder("sh", "-c", "echo 'uid=0(root)'").start(), 5000))
+        assertEquals(false, installer.rootAnswers(ProcessBuilder("sh", "-c", "echo denied").start(), 5000))
+    }
+
     @Test fun anInstallReportsWhatHappened() {
         val installed = ProcessBuilder("sh", "-c", "cat >/dev/null; echo Success").start()
         assertEquals(io.github.shoalapps.shoal.data.Installer.Outcome.Installed, io.github.shoalapps.shoal.data.Installer.feed(installed, apk(), 5000))

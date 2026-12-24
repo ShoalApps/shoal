@@ -12,6 +12,7 @@ their GitHub releases, and keeps itself up to date too.
 - **Set up once**: a setup screen covers installing, battery optimisation, notifications and background updates.
 - **Keep a version**: hold any app on the version it's on while the others update.
 - **Release channels**: Settings → Release channel picks Nightly (every build, the default), Beta (builds out for two days) or Stable (builds out for a week). Mark a GitHub release as a pre-release to keep it off Beta and Stable. A slower channel never downgrades; apps wait until it catches up.
+- **Your data, your say**: downloads wait for Wi-Fi unless you agree to use mobile data, and can be cancelled part-way.
 - **Update history**: Settings → Update history lists every install, update and failure on the phone, with builds, reasons and which ones the daily check did by itself.
 - **Sign in once**: sign-ins can be shared with the other Shoal apps on the phone.
 - The other Shoal apps' **Check for updates** opens the Manager.
@@ -44,7 +45,7 @@ Shoal is free, open source and has no ads. If you'd like to help it keep going, 
 
 ## Release notes
 
-Open **What's new** from an app card in Shoal to read its GitHub release notes in place. Shoal shows the newest stable APK build first, with older entries from the recent releases behind **Show more history**. Add user-facing changes to the GitHub release body. Empty notes and standard install text display **Minor bug fixes**.
+Open **What's new** from an app card in Shoal to read its GitHub release notes in place. Shoal shows the newest stable APK build first, with older entries from the recent releases behind **Show more history**. Before a release, put user-facing changes in `app/src/main/assets/whats-new.json`; `ci/release_notes.py` writes them to the GitHub release, or lists the commit titles if that file hasn't changed. Empty notes and standard install text display **Minor bug fixes**.
 
 ## App language
 

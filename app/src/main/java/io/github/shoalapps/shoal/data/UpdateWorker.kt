@@ -15,6 +15,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.MainActivity
 import io.github.shoalapps.shoal.R
@@ -29,7 +30,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val s = Graph.store.settings.value
         if (!s.autoUpdate) return Result.success()
         if (!NetworkPolicy.allowed()) return Result.retry()
-        Graph.check()
+        // GitHub not answering shouldn't cost a whole day.
+        if (!Graph.check() && runAttemptCount < 3) return Result.retry()
         val pending = Catalog.apps.filter { Graph.eligible(it) }
         if (pending.isEmpty()) return Result.success()
         val method = Installer.pick(applicationContext, s.installMethod)
@@ -65,8 +67,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_mono)
-            .setContentTitle(title)
-            .apply { if (text != null) setContentText(text) }
+            .setContentTitle(AppLanguage.translate(title))
+            .apply { if (text != null) setContentText(AppLanguage.translate(text)) }
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

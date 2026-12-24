@@ -22,6 +22,8 @@ import androidx.compose.foundation.hoverable
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,6 +73,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,8 +91,10 @@ import io.github.shoalapps.shoal.AppState
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.Installer
+import io.github.shoalapps.shoal.data.NetworkPolicy
 import io.github.shoalapps.shoal.data.ShoalApp
 import io.github.shoalapps.shoal.data.eligibleForUpdate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -100,11 +106,16 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
     var methodKey by remember { mutableIntStateOf(0) }
     val shizuku = remember(Graph.methodVersion, methodKey) { Installer.shizukuState(context) }
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) { Graph.check() }
+    LaunchedEffect(Unit) { Graph.checkIfStale() }
     LaunchedEffect(highlight) {
-        // Opened from another app's "Check for updates": check and bring that app into view.
+        // Opened from another app's "Check for updates": bring that app into view (MainActivity checks).
         val i = Catalog.apps.indexOfFirst { it.packageName == highlight }
-        if (i >= 0) { Graph.check(); listState.animateScrollToItem(i + 2) }
+        if (i >= 0) listState.animateScrollToItem(i + 2)
+    }
+    // What to do once you agree to use mobile data, when Shoal is set to Wi-Fi only.
+    var askMobileData by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun download(start: (Boolean) -> Unit) {
+        if (NetworkPolicy.needsMobileData()) askMobileData = { start(true) } else start(false)
     }
     val updates = Catalog.apps.count { eligibleForUpdate(it.packageName, Graph.states[it.packageName]?.updateAvailable == true, heldPackages) }
 
@@ -131,18 +142,47 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
                     MethodCard(settings.installMethod, shizuku, methodKey + Graph.methodVersion) { methodKey++ }
                 }
                 item(key = "all") {
-                    if (updates > 0) {
-                        Button(onClick = { scope.launch { Graph.updateAll() } }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                            Text(if (updates == 1) "Update 1 app" else "Update all $updates apps")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (updates > 0) {
+                            Button(onClick = { download { Graph.startUpdateAll(it) } }, enabled = !Graph.updatingAll, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                                Text(if (updates == 1) "Update 1 app" else "Update all $updates apps")
+                            }
                         }
+                        LastChecked(Graph.lastCheck)
                     }
                 }
                 items(Catalog.apps, key = { it.packageName }) { app ->
-                    AppCard(app, Graph.states[app.packageName] ?: AppState(), app.packageName == highlight, app.packageName in heldPackages)
+                    AppCard(app, Graph.states[app.packageName] ?: AppState(), app.packageName == highlight, app.packageName in heldPackages, onInstall = { download { Graph.startInstall(app, it) } })
                 }
             }
         }
     }
+
+    askMobileData?.let { start ->
+        AlertDialog(
+            onDismissRequest = { askMobileData = null },
+            title = { Text("Use mobile data?") },
+            text = { Text("Shoal is set to download only on Wi-Fi. You can use mobile data just this once.") },
+            confirmButton = { TextButton(onClick = { askMobileData = null; start() }) { Text("Download") } },
+            dismissButton = { TextButton(onClick = { askMobileData = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** When Shoal last heard from GitHub, kept up to date while it's on screen. */
+@Composable
+private fun LastChecked(time: Long) {
+    if (time <= 0) return
+    val now by produceState(System.currentTimeMillis(), time) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(60_000)
+        }
+    }
+    Text(
+        if (now - time < DateUtils.MINUTE_IN_MILLIS) "Last checked just now" else "Last checked ${DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS)}",
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** How installs happen on this phone, and what would make them silent. */
@@ -202,7 +242,7 @@ private fun MethodCard(preferred: String, shizuku: Installer.ShizukuState, key: 
 }
 
 @Composable
-private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: Boolean) {
+private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: Boolean, onInstall: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val icon: Drawable? = remember(state.installed) { runCatching { context.packageManager.getApplicationIcon(app.packageName) }.getOrNull() }
@@ -235,8 +275,8 @@ private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                 Spacer(Modifier.size(8.dp))
                 when {
                     busy -> Unit
-                    state.installed == null -> Button(onClick = { scope.launch { Graph.install(app) } }, enabled = state.latest != null) { Text("Install") }
-                    state.updateAvailable -> Button(onClick = { scope.launch { Graph.install(app) } }) { Text("Update") }
+                    state.installed == null -> Button(onClick = onInstall, enabled = state.latest != null) { Text("Install") }
+                    state.updateAvailable -> Button(onClick = onInstall) { Text("Update") }
                     app != Catalog.manager -> FilledTonalButton(onClick = {
                         context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
                     }) { Text("Open") }
@@ -250,7 +290,7 @@ private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                         })
                         DropdownMenuItem(text = { Text("Source code") }, onClick = {
                             menu = false
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${app.repo}")))
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${app.repo}"))) }
                         })
                         if (state.installed != null || held) {
                             DropdownMenuItem(text = { Text(if (held) "Allow updates" else "Keep this version") }, enabled = !busy, onClick = {
@@ -267,7 +307,7 @@ private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                     }
                 }
             }
-            if (showNotes) ReleaseNotes(app, state.latest?.build, onClose = { showNotes = false })
+            if (showNotes) ReleaseNotes(app, state.latest?.build, onClose = { showNotes = false }, installedBuild = state.installed)
             if (held) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                     Text("Keeping this version", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -281,13 +321,28 @@ private fun AppCard(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                 Column(Modifier.padding(top = 12.dp)) {
                     if (p >= 0f) LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                     else LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text(if (p >= 0f) "Downloading ${(p * 100).toInt()}%" else "Installing…", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (p >= 0f) "Downloading ${(p * 100).toInt()}%" else "Installing…", style = MaterialTheme.typography.labelMedium)
+                        state.download?.let { d ->
+                            fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+                            Text(
+                                " · " + if (d.total != null) "${size(d.done)} / ${size(d.total)}" else size(d.done), localise = false,
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (p >= 0f) TextButton(onClick = { Graph.cancelDownload(app) }) { Text("Cancel") }
+                    }
                 }
             }
             state.message?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { scope.launch { Graph.install(app) } }) { Text("Try again") }
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = if (state.messageKind == AppState.MessageKind.INFO) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                    when (state.messageKind) {
+                        AppState.MessageKind.INSTALL -> TextButton(onClick = onInstall) { Text("Try again") }
+                        AppState.MessageKind.CHECK -> TextButton(onClick = { scope.launch { Graph.check() } }) { Text("Try again") }
+                        AppState.MessageKind.INFO -> Unit
+                    }
                 }
             }
         }

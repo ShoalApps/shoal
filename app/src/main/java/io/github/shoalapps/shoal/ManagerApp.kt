@@ -25,6 +25,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import io.github.shoalapps.shoal.data.Channel
+import io.github.shoalapps.shoal.data.NetworkPolicy
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -36,6 +44,7 @@ class ManagerApp : Application() {
         Telemetry.init(this)
         DataMover.run(this)
         Graph.app = this
+        Graph.restoreLastCheck()
         io.github.shoalapps.shoal.data.Accounts.init(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(UpdateWorker.CHANNEL, io.github.shoalapps.shoal.AppLanguage.translate("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -43,7 +52,7 @@ class ManagerApp : Application() {
             },
         )
         UpdateWorker.schedule(this)
-        Graph.scope.launch(Dispatchers.IO) { Graph.settleAttempts() }
+        Graph.scope.launch(Dispatchers.IO) { Graph.settleAttempts(); Graph.cleanUp() }
         Graph.scope.launch { Graph.store.heldPackages.drop(1).collect { Graph.refreshUpdateCount() } }
         Graph.scope.launch { Installer.results.collect { (pkg, outcome) -> Graph.finished(pkg, outcome) } }
         // Shizuku starting, stopping or granting permission changes how installs happen.
@@ -59,8 +68,14 @@ data class AppState(
     val latest: Releases.Release? = null,
     /** Download progress 0..1 while downloading; -1 while installing. */
     val progress: Float? = null,
+    /** How much has downloaded, while downloading. */
+    val download: Releases.Progress? = null,
     val message: String? = null,
+    val messageKind: MessageKind = MessageKind.CHECK,
 ) {
+    /** What a message is about, which decides what "Try again" does. */
+    enum class MessageKind { INFO, CHECK, INSTALL }
+
     val updateAvailable get() = installed != null && latest != null && latest.build > installed
 }
 
@@ -88,7 +103,8 @@ object Graph {
     fun methodChanged() { scope.launch { methodVersion++ } }
 
     private fun state(app: ShoalApp) = states[app.packageName] ?: AppState()
-    private fun set(app: ShoalApp, change: (AppState) -> AppState) { states[app.packageName] = change(state(app)) }
+    /** Downloads, checks and the screen all change these, from different threads. */
+    private fun set(app: ShoalApp, change: (AppState) -> AppState) = synchronized(states) { states[app.packageName] = change(state(app)) }
 
     /** Re-reads what's installed (cheap; after installs and on resume). */
     fun refreshInstalled() {
@@ -105,61 +121,155 @@ object Graph {
     /** Asks GitHub for every app's latest release. */
     private val checkMutex = kotlinx.coroutines.sync.Mutex()
 
-    suspend fun check() = checkMutex.withLock {
+    /** When every app was last checked without a problem. */
+    var lastCheck by mutableStateOf(0L)
+        private set
+    private var freshUntil = 0L
+    fun restoreLastCheck() { lastCheck = store.lastCheck }
+
+    /** For opening the home screen: skips asking again within a few minutes. */
+    suspend fun checkIfStale() { if (android.os.SystemClock.elapsedRealtime() >= freshUntil) check() }
+
+    /** After picking another channel: a build found for the old one mustn't be offered any more. */
+    fun channelChanged() {
+        for (a in Catalog.apps) set(a) { it.copy(latest = Releases.cached(a), message = null) }
+        scope.launch { check() }
+    }
+
+    /** Returns whether GitHub answered for every app. */
+    suspend fun check(): Boolean = checkMutex.withLock {
         checking = true
         try {
             refreshInstalled()
             if (!io.github.shoalapps.shoal.data.NetworkPolicy.allowed()) {
                 Catalog.apps.forEach { a -> set(a) {
-                    it.copy(message = if (it.latest == null) "Offline or Data Saver: no saved release information" else "Offline or Data Saver: showing the last checked release")
+                    it.copy(message = if (it.latest == null) "Offline or Data Saver: no saved release information" else "Offline or Data Saver: showing the last checked release", messageKind = AppState.MessageKind.CHECK)
                 } }
-                return@withLock
+                return@withLock false
             }
+            val channel = Channel.of(store.settings.value.channel)
             val results = coroutineScope {
                 Catalog.apps.map { a ->
                     async(Dispatchers.IO) {
-                        val latest = try { Result.success(Releases.latest(http, a)) }
+                        val latest = try { Result.success(Releases.latest(http, a, channel)) }
                             catch (e: kotlinx.coroutines.CancellationException) { throw e }
                             catch (e: Exception) { Result.failure(e) }
                         a to latest
                     }
                 }.awaitAll()
             }
+            // The channel changed meanwhile: these builds are for the old one, and another check follows.
+            if (channel.key != store.settings.value.channel) return@withLock false
             results.forEach { (a, r) ->
                 set(a) { state -> r.fold(
-                    { release -> if (release == null) state.copy(message = if (state.latest == null) "Couldn't find a release" else "Couldn't find a release; showing the last checked version") else state.copy(latest = release, message = null) },
-                    { state.copy(message = if (state.latest == null) "Couldn't reach GitHub" else "Couldn't reach GitHub; showing the last checked version") },
+                    { release -> if (release == null && channel != Channel.NIGHTLY) state.copy(latest = null, message = "No ${channel.label} build yet. New builds arrive after ${channel.minAgeDays} days.", messageKind = AppState.MessageKind.INFO)
+                        else if (release == null) state.copy(messageKind = AppState.MessageKind.CHECK, message = if (state.latest == null) "Couldn't find a release" else "Couldn't find a release; showing the last checked version") else state.copy(latest = release, message = null) },
+                    { state.copy(messageKind = AppState.MessageKind.CHECK, message = if (state.latest == null) "Couldn't reach GitHub" else "Couldn't reach GitHub; showing the last checked version") },
                 ) }
             }
-            if (results.any { it.second.getOrNull() != null }) store.lastCheck = System.currentTimeMillis()
+            val answered = results.all { it.second.isSuccess }
+            if (results.any { it.second.getOrNull() != null }) {
+                store.lastCheck = now()
+                lastCheck = store.lastCheck
+            }
+            if (answered) freshUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60_000L
             refreshUpdateCount()
+            answered
         } finally {
             checking = false
         }
     }
 
-    /** Downloads, checks and installs an app's latest release. */
-    suspend fun install(app: ShoalApp, background: Boolean = false) = kotlinx.coroutines.withContext(Dispatchers.IO) { installNow(app, background) }
+    private val installing = java.util.concurrent.ConcurrentHashMap<String, Download>()
 
-    private suspend fun installNow(app: ShoalApp, background: Boolean) {
+    /** A download that can still be cancelled. */
+    private class Download {
+        @Volatile var job: Job? = null
+        @Volatile var call: okhttp3.Call? = null
+        @Volatile var done = false
+    }
+
+    /** Installs from a tap. It belongs to the app, not the screen, so opening Settings doesn't stop it. */
+    fun startInstall(app: ShoalApp, mobileData: Boolean = false) { scope.launch { install(app, mobileData = mobileData) } }
+
+    var updatingAll by mutableStateOf(false)
+        private set
+
+    fun startUpdateAll(mobileData: Boolean = false) {
+        if (updatingAll) return
+        updatingAll = true
+        scope.launch { try { updateAll(mobileData = mobileData) } finally { updatingAll = false } }
+    }
+
+    /** Stops a download. Once Android is installing it, it's too late. */
+    fun cancelDownload(app: ShoalApp) {
+        val download = installing[app.packageName]?.takeIf { !it.done } ?: return
+        download.job?.cancel()
+        // Closing the connection means not waiting for a stalled one.
+        scope.launch(Dispatchers.IO) { download.call?.cancel() }
+    }
+
+    /**
+     * Downloads, checks and installs an app's latest release. Does nothing if that's already
+     * happening, for example when the daily check and a tap meet.
+     */
+    suspend fun install(app: ShoalApp, background: Boolean = false, mobileData: Boolean = false) {
+        val pkg = app.packageName
+        val download = Download()
+        if (waiting.containsKey(pkg) || installing.putIfAbsent(pkg, download) != null) return
+        try {
+            // A job of its own, so cancelling one app doesn't stop the rest of "Update all".
+            coroutineScope {
+                val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { installNow(app, background, mobileData, download) }
+                download.job = job
+                job.join()
+            }
+        } finally {
+            if (!download.done) {
+                store.setAttempt(pkg, null)
+                set(app) { it.copy(progress = null, download = null) }
+            }
+            installing.remove(pkg)
+        }
+    }
+
+    private suspend fun installNow(app: ShoalApp, background: Boolean, mobileData: Boolean, download: Download) {
         val release = state(app).latest ?: runCatching { Releases.latest(http, app) }.getOrNull()
+        currentCoroutineContext().ensureActive()
         if (release == null) {
-            set(app) { it.copy(message = "Couldn't find a release") }
+            download.done = true
+            set(app) { it.copy(message = "Couldn't find a release", messageKind = AppState.MessageKind.CHECK) }
             store.record(UpdateHistory.failure(app, Attempt(state(app).installed, null, now(), background), "Couldn't find a release", now()))
             return
         }
         store.setAttempt(app.packageName, Attempt(state(app).installed, release.build, now(), background))
-        set(app) { it.copy(latest = release, progress = 0f, message = null) }
-        val outcome = runCatching {
-            val apk = Releases.download(http, release, this.app.cacheDir) { p -> set(app) { it.copy(progress = p) } }
+        set(app) { it.copy(latest = release, progress = 0f, download = null, message = null) }
+        val downloaded = try {
+            val allowed = if (mobileData) NetworkPolicy::allowed else NetworkPolicy::downloadsAllowed
+            Result.success(Releases.download(http, release, this.app.cacheDir, allowed, onCall = { download.call = it }) { p ->
+                set(app) { it.copy(progress = p.fraction, download = p) }
+            })
+        } catch (e: Exception) {
+            // A cancelled download fails with a network error, or simply stops.
+            currentCoroutineContext().ensureActive()
+            Result.failure(e)
+        }
+        currentCoroutineContext().ensureActive()
+        // From here Android may already be installing it, so the result is always seen through.
+        download.done = true
+        withContext(NonCancellable) { finished(app.packageName, hand(app, downloaded)) }
+    }
+
+    /** Checks a download and hands it to Android. */
+    private suspend fun hand(app: ShoalApp, downloaded: Result<java.io.File>): Installer.Outcome =
+        runCatching {
+            val apk = downloaded.getOrThrow()
+            set(app) { it.copy(progress = -1f, download = null) }
             Releases.verify(this.app, apk, app)?.let { why -> apk.delete(); return@runCatching Installer.Outcome.Failed(why) }
-            set(app) { it.copy(progress = -1f) }
             val method = Installer.pick(this.app, store.settings.value.installMethod)
             if (method == Installer.Method.ROOT) store.rootGranted = true
             Installer.install(this.app, apk, app, method)
         }.getOrElse { Installer.Outcome.Failed(it.message ?: "Install failed") }
-        finished(app.packageName, outcome)
-    }
 
     internal fun finished(pkg: String, outcome: Installer.Outcome) {
         val app = Catalog.of(pkg) ?: return
@@ -173,14 +283,14 @@ object Graph {
                 val installed = Releases.installedBuild(this.app, app)
                 store.record(UpdateHistory.success(app, store.attempts[pkg], installed, now()))
                 store.setAttempt(pkg, null)
-                set(app) { it.copy(progress = null, message = null, installed = installed) }
+                set(app) { it.copy(progress = null, download = null, message = null, installed = installed) }
                 refreshUpdateCount()
                 this.app.cacheDir.listFiles { f -> f.name.startsWith("$pkg-") }?.forEach { it.delete() }
             }
             is Installer.Outcome.Failed -> {
                 waiting.remove(pkg)
                 recordFailure(app, outcome.message)
-                set(app) { it.copy(progress = null, message = outcome.message) }
+                set(app) { it.copy(progress = null, download = null, message = outcome.message, messageKind = AppState.MessageKind.INSTALL) }
             }
         }
     }
@@ -214,15 +324,34 @@ object Graph {
                 waiting.remove(pkg)
                 if (state(app).progress != null) {
                     recordFailure(app, "The install didn't finish")
-                    set(app) { it.copy(progress = null, message = "The install didn't finish") }
+                    set(app) { it.copy(progress = null, message = "The install didn't finish", messageKind = AppState.MessageKind.INSTALL) }
                 }
             }
         }
     }
 
     /** Updates every installed app that has a newer release, the Manager itself last. */
-    suspend fun updateAll(background: Boolean = false) {
-        for (a in Catalog.apps.sortedBy { it == Catalog.manager }) if (eligible(a)) install(a, background)
+    suspend fun updateAll(background: Boolean = false, mobileData: Boolean = false) {
+        for (a in Catalog.apps.sortedBy { it == Catalog.manager }) if (eligible(a)) install(a, background, mobileData)
+    }
+
+    /**
+     * Android wants to ask about an install the daily check started while Shoal isn't on screen.
+     * Drops it, so the check reports it as an update to tap instead. Returns whether it did.
+     */
+    internal fun leaveForLater(pkg: String): Boolean {
+        val app = Catalog.of(pkg) ?: return false
+        if (visibleSince != -1 || store.attempts[pkg]?.background != true) return false
+        waiting.remove(pkg)?.let { session -> runCatching { this.app.packageManager.packageInstaller.abandonSession(session) } }
+        store.setAttempt(pkg, null)
+        set(app) { it.copy(progress = null, download = null) }
+        return true
+    }
+
+    /** Frees space taken by downloads that aren't needed any more. */
+    fun cleanUp() {
+        val installed = Catalog.apps.mapNotNull { a -> Releases.installedBuild(app, a)?.let { a.packageName to it } }.toMap()
+        runCatching { Releases.cleanUp(app.cacheDir, installed, now()) }
     }
 
     private fun now() = System.currentTimeMillis()

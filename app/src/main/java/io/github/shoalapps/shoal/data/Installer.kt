@@ -11,7 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import java.io.File
 import io.github.shoalapps.shoal.Graph
@@ -66,13 +65,19 @@ object Installer {
 
     /** Whether `su` works. The root manager may ask the first time. */
     suspend fun hasRoot(): Boolean = withContext(Dispatchers.IO) {
-        withTimeoutOrNull(15_000) {
-            runCatching {
-                val p = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
-                val out = p.inputStream.bufferedReader().readText()
-                p.waitFor(10, TimeUnit.SECONDS) && out.contains("uid=0")
-            }.getOrDefault(false)
-        } ?: false
+        runCatching { rootAnswers(ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start(), 30_000) }.getOrDefault(false)
+    }
+
+    /** Reads on its own thread, so a root prompt nobody answers can't hold everything up. */
+    internal fun rootAnswers(process: Process, timeoutMillis: Long): Boolean {
+        val out = StringBuffer()
+        val reader = kotlin.concurrent.thread(isDaemon = true) { runCatching { process.inputStream.bufferedReader().forEachLine { out.appendLine(it) } } }
+        if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+            process.destroyForcibly()
+            return false
+        }
+        reader.join(2000)
+        return out.contains("uid=0")
     }
 
     /** The method to use: the chosen one if it works, otherwise the best one that does. */
@@ -159,6 +164,8 @@ class InstallResultReceiver : BroadcastReceiver() {
         val pkg = intent.getStringExtra("pkg") ?: intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME).orEmpty()
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                // Android won't open its question over another app, so the daily check leaves this one for a tap.
+                if (Graph.leaveForLater(pkg)) return
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             highlight.value = callerOf(intent)
             screenFrom(intent)
+            if (intent?.action == ACTION_CHECK_UPDATES) Graph.scope.launch { Graph.check() }
         } else {
             // Recreated (a theme or language change, say): stay on the open screen, not the launch intent's.
             screen.value = savedInstanceState.getString(STATE_SCREEN) ?: "home"
@@ -64,15 +65,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val before = highlight.value
         highlight.value = callerOf(intent)
         // First-run setup comes before anything else.
         if (!Graph.store.setupDone) return
         screenFrom(intent)
         if (intent.action == ACTION_CHECK_UPDATES) {
-            // The home screen checks when it opens or the highlight changes; otherwise ask here.
-            if (screen.value != "home") screen.value = "home"
-            else if (highlight.value == null || highlight.value == before) Graph.scope.launch { Graph.check() }
+            screen.value = "home"
+            Graph.scope.launch { Graph.check() }
         }
     }
 
