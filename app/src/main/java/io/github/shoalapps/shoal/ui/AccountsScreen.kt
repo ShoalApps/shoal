@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -45,31 +47,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.data.Accounts
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Sign in to every service once; the Shoal apps use these accounts. */
 @Composable
 fun AccountsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val saved by Accounts.saved.collectAsState()
-    var signingIn by remember { mutableStateOf<Accounts.Service?>(null) }
-    var bluesky by remember { mutableStateOf(false) }
-    var pickingChannel by remember { mutableStateOf(false) }
+    var signingIn by rememberSaveable { mutableStateOf<Accounts.Service?>(null) }
+    var bluesky by rememberSaveable { mutableStateOf(false) }
+    var pickingChannel by rememberSaveable { mutableStateOf(false) }
+    // The service to confirm signing out of, and how.
+    var signingOut by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
     signingIn?.let { s ->
         WebSignIn(s, onDone = { ok ->
@@ -79,7 +90,7 @@ fun AccountsScreen(onBack: () -> Unit) {
         return
     }
     if (pickingChannel) {
-        ChannelPicker(onDone = { pickingChannel = false })
+        ChannelPicker(saved.youtubePageId, onDone = { pickingChannel = false })
         return
     }
 
@@ -99,11 +110,11 @@ fun AccountsScreen(onBack: () -> Unit) {
             item {
                 ServiceCard(
                     "YouTube",
-                    if (Accounts.signedIn(Accounts.Service.YOUTUBE)) "Signed in" + (saved.youtubeChannelName?.let { " · as $it" } ?: "") else "Angelfish: your feed, subscriptions and likes",
-                    Accounts.signedIn(Accounts.Service.YOUTUBE),
+                    if (saved.signedIn(Accounts.Service.YOUTUBE)) "Signed in" + (saved.youtubeChannelName?.let { " · as $it" } ?: "") else "Angelfish: your feed, subscriptions and likes",
+                    saved.signedIn(Accounts.Service.YOUTUBE),
                     onSignIn = { signingIn = Accounts.Service.YOUTUBE },
-                    onSignOut = { Accounts.signOut(Accounts.Service.YOUTUBE) },
-                    extra = if (Accounts.signedIn(Accounts.Service.YOUTUBE)) ({ TextButton(onClick = { pickingChannel = true }) { Text("Choose channel") } }) else null,
+                    onSignOut = { signingOut = "YouTube" to { Accounts.signOut(Accounts.Service.YOUTUBE) } },
+                    extra = if (saved.signedIn(Accounts.Service.YOUTUBE)) ({ TextButton(onClick = { pickingChannel = true }) { Text("Choose channel") } }) else null,
                 )
             }
             item {
@@ -120,54 +131,85 @@ fun AccountsScreen(onBack: () -> Unit) {
                             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("blobfish://signin")).setPackage(blob).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                         }.onFailure { bluesky = true } else bluesky = true
                     },
-                    onSignOut = { Accounts.setBluesky(null, null) },
+                    onSignOut = { signingOut = "Bluesky" to { Accounts.setBluesky(null, null) } },
                 )
             }
             // TikTok and Instagram are only for Clownfish, which is archived: keep them for anyone already using them.
-            items(listOf(Accounts.Service.TIKTOK, Accounts.Service.INSTAGRAM, Accounts.Service.X).filter { it == Accounts.Service.X || Accounts.signedIn(it) || clownfishInstalled(context) }) { s ->
+            items(listOf(Accounts.Service.TIKTOK, Accounts.Service.INSTAGRAM, Accounts.Service.X).filter { it == Accounts.Service.X || saved.signedIn(it) || clownfishInstalled(context) }) { s ->
                 ServiceCard(
                     s.title,
-                    if (Accounts.signedIn(s)) "Signed in" else when (s) { Accounts.Service.X -> "Butterflyfish: signs in on X's own page"; else -> "Clownfish: signs in on ${s.title}'s own page" },
-                    Accounts.signedIn(s),
+                    if (saved.signedIn(s)) "Signed in" else when (s) { Accounts.Service.X -> "Butterflyfish: signs in on X's own page"; else -> "Clownfish: signs in on ${s.title}'s own page" },
+                    saved.signedIn(s),
                     // Sign in where the account is used: Butterflyfish's X tab, Clownfish's TikTok and
                     // Instagram tabs. Without the app, the service's own page here.
                     onSignIn = { if (!openInApp(context, s)) signingIn = s },
-                    onSignOut = { Accounts.signOut(s) },
+                    onSignOut = { signingOut = s.title to { Accounts.signOut(s) } },
                 )
             }
         }
     }
 
-    if (bluesky) {
-        var handle by remember { mutableStateOf("") }
-        var password by remember { mutableStateOf("") }
-        var busy by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
+    if (bluesky) BlueskySignIn(onDone = { bluesky = false })
+    signingOut?.let { (title, signOut) ->
         AlertDialog(
-            onDismissRequest = { bluesky = false },
-            title = { Text("Sign in to Bluesky") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Use an app password (Bluesky → Settings → Privacy and security → App passwords), not your main password.", style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(handle, { handle = it }, label = { Text("Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(password, { password = it }, label = { Text("App password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !busy && handle.isNotBlank() && password.isNotBlank(), onClick = {
-                    busy = true; error = null
-                    scope.launch {
-                        runCatching { Accounts.checkBluesky(Graph.http, handle, password) }
-                            .onSuccess { real -> Accounts.setBluesky(real, password.trim()); bluesky = false }
-                            .onFailure { error = it.message }
-                        busy = false
-                    }
-                }) { Text(if (busy) "Checking…" else "Sign in") }
-            },
-            dismissButton = { TextButton(onClick = { bluesky = false }) { Text("Cancel") } },
+            onDismissRequest = { signingOut = null },
+            title = { Text("Sign out of $title?") },
+            text = { Text("Every Shoal app using this account from here will be signed out too.") },
+            confirmButton = { TextButton(onClick = { signOut(); signingOut = null }) { Text("Sign out") } },
+            dismissButton = { TextButton(onClick = { signingOut = null }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun BlueskySignIn(onDone: () -> Unit) {
+    // This dialog's own scope, so cancelling it also cancels a sign-in that's still being checked.
+    val scope = rememberCoroutineScope()
+    var handle by rememberSaveable { mutableStateOf("") }
+    // Not saveable: that would write the password into the activity's saved state.
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val ready = !busy && Accounts.bareHandle(handle).isNotEmpty() && password.isNotBlank()
+    fun signIn() {
+        val checking = password.trim()
+        busy = true; error = null
+        scope.launch {
+            try {
+                val real = Accounts.checkBluesky(Graph.http, handle, checking)
+                Accounts.setBluesky(real, checking)
+                onDone()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Accounts.problem(e, "Couldn't sign in")
+            }
+            busy = false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Sign in to Bluesky") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Use an app password (Bluesky → Settings → Privacy and security → App passwords), not your main password.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    handle, { handle = it }, label = { Text("Handle") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
+                )
+                OutlinedTextField(
+                    password, { password = it }, label = { Text("App password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (ready) signIn() }),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = { TextButton(enabled = ready, onClick = { signIn() }) { Text(if (busy) "Checking…" else "Sign in") } },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+    )
 }
 
 private fun clownfishInstalled(context: android.content.Context) =
@@ -210,8 +252,11 @@ private fun ServiceCard(title: String, body: String, signedIn: Boolean, onSignIn
 @Composable
 private fun WebSignIn(s: Accounts.Service, onDone: (Boolean) -> Unit) {
     var loading by remember { mutableStateOf(true) }
-    BackHandler { onDone(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Sign in to ${s.title}") }, navigationIcon = { IconButton(onClick = { onDone(false) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
+    var web by remember { mutableStateOf<WebView?>(null) }
+    // Some sites sign in without loading a new page, so look once more on the way out.
+    val leave = { onDone(Accounts.captureCookies(s)) }
+    BackHandler { web?.takeIf { it.canGoBack() }?.goBack() ?: leave() }
+    Scaffold(topBar = { TopAppBar(title = { Text("Sign in to ${s.title}") }, navigationIcon = { IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
         Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
             AndroidView(
                 factory = { ctx ->
@@ -238,7 +283,7 @@ private fun WebSignIn(s: Accounts.Service, onDone: (Boolean) -> Unit) {
                             }
                         }
                         loadUrl(s.loginUrl)
-                    }
+                    }.also { web = it }
                 },
                 onRelease = { it.stopLoading(); it.destroy() },
                 modifier = Modifier.fillMaxSize(),
@@ -249,16 +294,31 @@ private fun WebSignIn(s: Accounts.Service, onDone: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ChannelPicker(onDone: () -> Unit) {
+private fun ChannelPicker(currentPageId: String?, onDone: () -> Unit) {
     var channels by remember { mutableStateOf<List<Accounts.Channel>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { runCatching { Accounts.youtubeChannels(Graph.http) }.onSuccess { channels = it }.onFailure { error = it.message } }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        error = null
+        try {
+            channels = Accounts.youtubeChannels(Graph.http)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = Accounts.problem(e, "Couldn't load your channels")
+        }
+    }
     BackHandler { onDone() }
     Scaffold(topBar = { TopAppBar(title = { Text("Choose a channel") }, navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).wrapContentWidth().widthIn(max = 720.dp), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val list = channels
             when {
-                error != null -> item { Text(error!!, color = MaterialTheme.colorScheme.error) }
+                error != null -> item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        Button(onClick = { attempt++ }) { Text("Try again") }
+                    }
+                }
                 list == null -> item { LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
                 list.isEmpty() -> item { Text("No channels found; the main one will be used.") }
                 else -> items(list) { c ->
@@ -272,7 +332,8 @@ private fun ChannelPicker(onDone: () -> Unit) {
                                 Text(c.name, localise = false, style = MaterialTheme.typography.titleMedium)
                                 c.handle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
-                            if (c.selected) Icon(Icons.Rounded.CheckCircle, "Current", tint = MaterialTheme.colorScheme.primary)
+                            // The channel chosen here, not the one YouTube's website is on.
+                            if (c.pageId == currentPageId) Icon(Icons.Rounded.CheckCircle, "Current", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

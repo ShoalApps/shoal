@@ -21,6 +21,25 @@ class ReleasesTest {
         assertEquals("Fix a crash", Releases.releaseMessage("  Fix a crash  "))
     }
 
+    @Test fun releaseNotesKeepOnlyTheChanges() {
+        val install = "Install `Angelfish.apk` below. Angelfish is free software under the GPL-3.0 and is not affiliated with Google or YouTube."
+        assertEquals("- **Pitch black** — A new switch\n- Another", Releases.releaseMessage("## What's new\n\n- **Pitch black** — A new switch\n- Another\n\n$install\n"))
+        assertEquals("- One\n\n## Fixes\n\n- Two", Releases.releaseMessage("## What’s new\r\n\r\n- One\r\n\r\n## Fixes\r\n\r\n- Two\r\n\r\n$install"))
+        assertNull(Releases.releaseMessage("## What's new\n\n$install"))
+        assertNull(Releases.releaseMessage("## What's new"))
+        assertNull(Releases.releaseMessage("Install Squill.apk below, or let Shoal install and update it for you. Squill is a Material You reminders app. Free software under the GPL-3.0."))
+        assertEquals("Install Shizuku first", Releases.releaseMessage("Install Shizuku first"))
+        assertEquals("$install\n\nFix a crash", Releases.releaseMessage("$install\n\nFix a crash"))
+    }
+
+    @Test fun onlyNightlyDescribesPreReleases() {
+        assertEquals(7, Releases.notedBuild("build-7", draft = false, prerelease = false, includePrereleases = false))
+        assertNull(Releases.notedBuild("build-7", draft = false, prerelease = true, includePrereleases = false))
+        assertEquals(7, Releases.notedBuild("build-7", draft = false, prerelease = true, includePrereleases = true))
+        assertNull(Releases.notedBuild("build-7", draft = true, prerelease = false, includePrereleases = true))
+        assertNull(Releases.notedBuild("desktop-latest", draft = false, prerelease = false, includePrereleases = true))
+    }
+
     private fun github(vararg routes: Pair<String, String>) = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         val location = routes.toMap()[request.url.toString()]
@@ -50,6 +69,13 @@ class ReleasesTest {
         val outcome = io.github.shoalapps.shoal.data.Installer.feed(process, apk(), 300)
         assert(outcome is io.github.shoalapps.shoal.data.Installer.Outcome.Failed)
         assert(!process.isAlive || process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS))
+    }
+
+    @Test fun aRootPromptNobodyAnswersGivesUp() {
+        val installer = io.github.shoalapps.shoal.data.Installer
+        assertEquals(false, installer.rootAnswers(ProcessBuilder("sleep", "60").start(), 300))
+        assertEquals(true, installer.rootAnswers(ProcessBuilder("sh", "-c", "echo 'uid=0(root)'").start(), 5000))
+        assertEquals(false, installer.rootAnswers(ProcessBuilder("sh", "-c", "echo denied").start(), 5000))
     }
 
     @Test fun anInstallReportsWhatHappened() {

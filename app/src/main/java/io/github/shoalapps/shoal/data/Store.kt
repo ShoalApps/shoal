@@ -15,6 +15,8 @@ data class Settings(
     /** 0 = follow the phone, 1 = light, 2 = dark */
     val theme: Int = 0,
     val dynamicColor: Boolean = true,
+    /** Pure black backgrounds in the dark theme, for OLED screens. */
+    val pitchBlack: Boolean = false,
     /** "auto", "standard", "shizuku" or "root" */
     val installMethod: String = "auto",
     /** Check daily and install updates in the background. */

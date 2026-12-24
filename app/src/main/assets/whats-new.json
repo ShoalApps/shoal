@@ -1,6 +1,30 @@
 [
   {
-    "title": "Cleaner translations",
-    "body": "Stray ▁ marks no longer appear between words in 23 languages, including French, Greek and Malay. A few phrases that hadn't translated properly now show in English instead."
+    "title": "Downloads you can leave and cancel",
+    "body": "Opening Settings no longer stops a download. You can see its size and cancel it, and tapping twice doesn't start it twice."
+  },
+  {
+    "title": "Release channels that hold",
+    "body": "Switching to Beta or Stable no longer offers a Nightly build found earlier."
+  },
+  {
+    "title": "Mobile data when you say so",
+    "body": "If Shoal is set to Wi-Fi only, tapping Update now asks whether to use mobile data just this once."
+  },
+  {
+    "title": "A clearer What's new",
+    "body": "See the changes in every build an update brings, properly laid out."
+  },
+  {
+    "title": "Pitch black",
+    "body": "A new switch in Settings → Appearance makes the dark theme's backgrounds pure black, which suits OLED screens."
+  },
+  {
+    "title": "Shortcuts and a more honest widget",
+    "body": "Hold Shoal's icon for updates, accounts and history. The widget only says you're up to date after a check that worked."
+  },
+  {
+    "title": "Safer accounts",
+    "body": "Signing out asks first and clears more of the sign-in, and Bluesky and YouTube problems are explained with a way to try again."
   }
 ]

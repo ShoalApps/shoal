@@ -5,6 +5,7 @@ package io.github.shoalapps.shoal.ui
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -50,6 +51,23 @@ private val Dark = darkColorScheme(
     outline = Color(0xFF899390), outlineVariant = Color(0xFF3F4946), inversePrimary = Color(0xFF006B5E),
 )
 
+/**
+ * Black backgrounds for OLED screens, the same as Angelfish's. Cards and menus are neutral greys so
+ * they still stand out; buttons and other accents keep their Material You colours.
+ */
+internal fun ColorScheme.pitchBlack(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color.Black,
+    surfaceContainer = Color.Black,
+    surfaceContainerHigh = Color(0xFF161616),
+    surfaceContainerHighest = Color(0xFF242424),
+    surfaceBright = Color(0xFF2E2E2E),
+    surfaceVariant = Color(0xFF242424),
+)
+
 @Composable
 fun ManagerTheme(settings: Settings, content: @Composable () -> Unit) {
     val dark = when (settings.theme) {
@@ -58,12 +76,13 @@ fun ManagerTheme(settings: Settings, content: @Composable () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     val context = LocalContext.current
-    val scheme = when {
+    val base = when {
         settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> Dark
         else -> Light
     }
+    val scheme = if (dark && settings.pitchBlack) base.pitchBlack() else base
 
     val view = LocalView.current
     if (!view.isInEditMode) {

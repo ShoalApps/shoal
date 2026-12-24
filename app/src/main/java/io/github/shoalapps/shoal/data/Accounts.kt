@@ -19,6 +19,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.security.MessageDigest
 
 /**
@@ -49,7 +50,9 @@ object Accounts {
         val blueskyAppPassword: String? = null,
         /** Bumped on every change, so apps know when to pick it up again. */
         val version: Long = 0,
-    )
+    ) {
+        fun signedIn(s: Service) = hasCookie(cookies[s.key], s.signedInCookie)
+    }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private lateinit var prefs: android.content.SharedPreferences
@@ -62,18 +65,27 @@ object Accounts {
     }
 
     private fun save(change: (Saved) -> Saved) {
-        val next = change(_saved.value).let { it.copy(version = System.currentTimeMillis()) }
+        val next = change(_saved.value).let { it.copy(version = maxOf(System.currentTimeMillis(), it.version + 1)) }
         _saved.value = next
         prefs.edit().putString("saved", json.encodeToString(Saved.serializer(), next)).apply()
     }
 
-    fun signedIn(s: Service) = _saved.value.cookies[s.key]?.contains(s.signedInCookie + "=") == true
+    /** Whether a Cookie header has exactly this cookie, with a value. */
+    fun hasCookie(header: String?, name: String) = header.orEmpty().split(";").any {
+        it.substringBefore("=").trim() == name && it.substringAfter("=", "").trim().trim('"').isNotEmpty()
+    }
 
     /** After a sign-in page: keeps the site's cookies if they show a signed-in session. */
     fun captureCookies(s: Service): Boolean {
         val cookie = CookieManager.getInstance().getCookie(s.cookieSite) ?: return false
-        if (!cookie.split(";").any { it.trim().startsWith(s.signedInCookie + "=") }) return false
-        save { it.copy(cookies = it.cookies + (s.key to cookie), youtubePageId = if (s == Service.YOUTUBE) null else it.youtubePageId) }
+        if (!hasCookie(cookie, s.signedInCookie)) return false
+        save {
+            it.copy(
+                cookies = it.cookies + (s.key to cookie),
+                youtubePageId = if (s == Service.YOUTUBE) null else it.youtubePageId,
+                youtubeChannelName = if (s == Service.YOUTUBE) null else it.youtubeChannelName,
+            )
+        }
         return true
     }
 
@@ -86,25 +98,50 @@ object Accounts {
             )
         }
         val cm = CookieManager.getInstance()
-        val domain = android.net.Uri.parse(s.cookieSite).host!!.removePrefix("www.")
-        cm.getCookie(s.cookieSite)?.split(";")?.map { it.substringBefore("=").trim() }?.forEach { cm.setCookie(s.cookieSite, "$it=; Max-Age=0; Path=/; Domain=.$domain") }
+        // The sign-in page's site too: a Google session left there would sign the same account straight back in.
+        for (url in listOf(s.cookieSite, s.loginUrl)) {
+            val host = android.net.Uri.parse(url).host ?: continue
+            expiredCookies(host, cm.getCookie(url)).forEach { cm.setCookie(url, it) }
+        }
         cm.flush()
+    }
+
+    /**
+     * Set-Cookie values that remove every cookie in a Cookie header. The header doesn't say which domain
+     * each was set for, so all are tried: this host only, then it and its parents. Secure is needed for
+     * the browser to accept changes to __Secure- and __Host- cookies.
+     */
+    fun expiredCookies(host: String, header: String?): List<String> {
+        val labels = host.split(".")
+        val domains = (0..labels.size - 2).map { "; Domain=." + labels.drop(it).joinToString(".") }
+        return header.orEmpty().split(";").map { it.substringBefore("=").trim() }.filter { it.isNotEmpty() }.distinct()
+            .flatMap { name -> (listOf("") + domains).map { "$name=; Max-Age=0; Path=/; Secure$it" } }
     }
 
     fun setBluesky(handle: String?, appPassword: String?) = save { it.copy(blueskyHandle = handle, blueskyAppPassword = appPassword) }
 
     fun setYouTubeChannel(c: Channel?) = save { it.copy(youtubePageId = c?.pageId, youtubeChannelName = c?.name) }
 
+    /** What to tell someone when a request failed: our own and the service's messages, never a raw exception's. */
+    fun problem(e: Throwable, fallback: String): String = when (e) {
+        is IOException -> "Couldn't connect. Check your connection and try again."
+        is IllegalStateException -> e.message ?: fallback
+        else -> fallback
+    }
+
     // ---- Bluesky: check the app password works before keeping it ----
 
+    /** A handle as Bluesky wants it: no leading @, spaces or the invisible characters copying one can bring along. */
+    fun bareHandle(typed: String) = typed.filterNot { it.category == CharCategory.FORMAT }.trim().removePrefix("@").trim()
+
     suspend fun checkBluesky(http: OkHttpClient, handle: String, password: String): String = withContext(Dispatchers.IO) {
-        val body = buildJsonObject { put("identifier", handle.trim().removePrefix("@")); put("password", password.trim()) }
+        val body = buildJsonObject { put("identifier", bareHandle(handle)); put("password", password.trim()) }
         val req = Request.Builder().url("https://bsky.social/xrpc/com.atproto.server.createSession")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         http.newCall(req).execute().use { resp ->
             val o = runCatching { json.parseToJsonElement(resp.body!!.string()) as JsonObject }.getOrDefault(JsonObject(emptyMap()))
-            if (!resp.isSuccessful) error((o["message"] as? JsonPrimitive)?.content ?: "Couldn't sign in")
-            (o["handle"] as? JsonPrimitive)?.content ?: handle
+            if (!resp.isSuccessful) error((o["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "Couldn't sign in")
+            (o["handle"] as? JsonPrimitive)?.content ?: bareHandle(handle)
         }
     }
 
