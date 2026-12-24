@@ -274,10 +274,8 @@ object Graph {
     internal fun finished(pkg: String, outcome: Installer.Outcome) {
         val app = Catalog.of(pkg) ?: return
         when (outcome) {
-            is Installer.Outcome.WaitingForYou -> {
-                waiting[pkg] = outcome.session
-                set(app) { it.copy(progress = -1f) }
-            }
+            // Already noted by willWait; Android may even have answered by now.
+            is Installer.Outcome.WaitingForYou -> Unit
             Installer.Outcome.Installed -> {
                 waiting.remove(pkg)
                 val installed = Releases.installedBuild(this.app, app)
@@ -303,6 +301,19 @@ object Graph {
     /** Installs waiting for Android's confirmation, by package. */
     private val waiting = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
+    /** Noted before Android gets the install, so its answer can't arrive first. */
+    internal fun willWait(pkg: String, session: Int) { waiting[pkg] = session }
+
+    /** Installs Shoal gave up on itself. Android reports those as cancelled, which isn't news. */
+    private val abandoned = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
+    internal fun gaveUpOn(session: Int) = session in abandoned
+
+    private fun abandon(session: Int) {
+        abandoned += session
+        runCatching { app.packageManager.packageInstaller.abandonSession(session) }
+    }
+
     /**
      * Back in the Manager after Android's install screens. Android never reports a confirmation
      * you cancelled (or the "allow installs from this source" screen you backed out of), so an
@@ -320,7 +331,7 @@ object Graph {
             if (visibleSince != visit || visits != visit) return@launch
             for ((pkg, session) in waiting.toMap()) {
                 val app = Catalog.of(pkg) ?: continue
-                runCatching { this@Graph.app.packageManager.packageInstaller.abandonSession(session) }
+                abandon(session)
                 waiting.remove(pkg)
                 if (state(app).progress != null) {
                     recordFailure(app, "The install didn't finish")
@@ -342,7 +353,7 @@ object Graph {
     internal fun leaveForLater(pkg: String): Boolean {
         val app = Catalog.of(pkg) ?: return false
         if (visibleSince != -1 || store.attempts[pkg]?.background != true) return false
-        waiting.remove(pkg)?.let { session -> runCatching { this.app.packageManager.packageInstaller.abandonSession(session) } }
+        waiting.remove(pkg)?.let(::abandon)
         store.setAttempt(pkg, null)
         set(app) { it.copy(progress = null, download = null) }
         return true
