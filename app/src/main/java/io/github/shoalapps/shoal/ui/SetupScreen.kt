@@ -1,9 +1,9 @@
 package io.github.shoalapps.shoal.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.shoalapps.shoal.Graph
@@ -47,8 +48,8 @@ import io.github.shoalapps.shoal.data.Catalog
 private fun battery(context: Context, pkg: String) =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg)
 
-private fun notificationsAllowed(context: Context) = Build.VERSION.SDK_INT < 33 ||
-    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+/** Covers the Android 13 permission, and notifications switched off in Settings on any version. */
+private fun notificationsAllowed(context: Context) = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 @Composable
 private fun Step(title: String, why: String, done: Boolean, action: String, onAction: () -> Unit) {
@@ -85,9 +86,19 @@ fun SetupScreen(onDone: () -> Unit) {
         owner.lifecycle.addObserver(watcher)
         onDispose { owner.lifecycle.removeObserver(watcher) }
     }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
-    fun open(intent: Intent) { runCatching { context.startActivity(intent) } }
     val packageUri = Uri.parse("package:${context.packageName}")
+    /** Opens the first of these pages the phone has, or else Shoal's own page in Settings. */
+    fun open(vararg pages: Intent) {
+        for (page in listOf(*pages, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))) {
+            if (runCatching { context.startActivity(page) }.isSuccess) return
+        }
+    }
+    fun openNotificationSettings() = open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        tick++
+        // Once it's been refused for good, Android says no without asking, so only Settings can change it.
+        if (!granted && (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false) openNotificationSettings()
+    }
     tick.let { }
     val others = Catalog.apps.filter { it != Catalog.manager && it.packageName.let { p -> runCatching { context.packageManager.getPackageInfo(p, 0) }.isSuccess } }
     Scaffold { padding ->
@@ -99,13 +110,13 @@ fun SetupScreen(onDone: () -> Unit) {
                 Text("Set up Shoal", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("A few things Android needs you to allow, so your apps stay up to date by themselves. You can change any of them later.", style = MaterialTheme.typography.bodyLarge)
                 Step("Install and update apps", "Lets Shoal install the apps and their updates. Without this, it can't update anything.", context.packageManager.canRequestPackageInstalls(), "Allow") {
-                    open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri))
+                    open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri), Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
                 }
                 Step("Stop battery optimisation", "Android can otherwise put off Shoal's daily update check, sometimes for days.", battery(context, context.packageName), "Allow") {
-                    open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri))
+                    open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
                 Step("Notifications", "Tells you when updates are ready, or when one needs a tap.", notificationsAllowed(context), "Allow") {
-                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings()
                 }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
