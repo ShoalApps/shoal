@@ -3,7 +3,6 @@
 package io.github.shoalapps.shoal.ui
 
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -89,9 +87,6 @@ internal fun groupOf(state: AppState, held: Boolean): HomeGroup = when {
 internal fun sharedProblem(states: List<AppState>): String? =
     states.firstOrNull()?.message?.takeIf { message -> states.all { it.message == message && it.messageKind == AppState.MessageKind.CHECK } }
 
-/** A download that needs a yes to mobile data first. */
-private data class MobileData(val apps: List<ShoalApp>, val start: () -> Unit)
-
 /** Everything the home screen can list, in order. */
 private sealed interface HomeItem {
     val key: String
@@ -104,7 +99,7 @@ private sealed interface HomeItem {
 }
 
 @Composable
-fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}, updateAsked: Boolean = false, onUpdateStarted: () -> Unit = {}) {
+fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}, onApp: (ShoalApp) -> Unit = {}, updateAsked: Boolean = false, onUpdateStarted: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by Graph.store.settings.collectAsState()
@@ -155,11 +150,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         val i = items.indexOfFirst { it.key == highlight }
         if (i >= 0) listState.animateScrollToItem(i)
     }
-    // What to do once you agree to use mobile data, when Cuttle Apps is set to Wi-Fi only.
-    var askMobileData by remember { mutableStateOf<MobileData?>(null) }
-    fun download(apps: List<ShoalApp>, start: (Boolean) -> Unit) {
-        if (NetworkPolicy.needsMobileData()) askMobileData = MobileData(apps) { start(true) } else start(false)
-    }
+    val download = rememberDownloader()
     LaunchedEffect(updateAsked) {
         if (!updateAsked) return@LaunchedEffect
         // There may be something newer than what the notification or widget knew about.
@@ -209,31 +200,13 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
                         )
                         is HomeItem.Row -> AppRow(
                             item.app, stateOf(item.app), item.app.packageName == highlight, item.app.packageName in heldPackages,
-                            showMessage = problem == null, onInstall = { download(listOf(item.app)) { Graph.startInstall(item.app, it) } }, modifier = Modifier.animateItem(),
+                            showMessage = problem == null, onInstall = { download(listOf(item.app)) { Graph.startInstall(item.app, it) } }, onOpen = { onApp(item.app) }, modifier = Modifier.animateItem(),
                         )
                         HomeItem.Status -> Status(problem, ready.isEmpty(), settings.autoUpdate, silent = method != null && method != Installer.Method.STANDARD)
                     }
                 }
             }
         }
-    }
-
-    askMobileData?.let { (apps, start) ->
-        // Only a total when every part of it is known.
-        val sizes = apps.map { Graph.downloadSize(it) }
-        val size = if (sizes.any { it == null }) null else Formatter.formatShortFileSize(context, sizes.sumOf { it ?: 0L })
-        AlertDialog(
-            onDismissRequest = { askMobileData = null },
-            title = { Text("Use mobile data?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Cuttle Apps is set to download only on Wi-Fi. You can use mobile data just this once.")
-                    size?.let { Text("Download size: $it") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { askMobileData = null; start() }) { Text("Download") } },
-            dismissButton = { TextButton(onClick = { askMobileData = null }) { Text("Cancel") } },
-        )
     }
 }
 

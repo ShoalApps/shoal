@@ -3,7 +3,6 @@ package io.github.shoalapps.shoal.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +35,7 @@ import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit, installedBuild: Int? = null) {
+internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, modifier: Modifier = Modifier, installedBuild: Int? = null) {
     val entries = Changelog.of(app)
     var failed by remember(app, latestBuild) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -54,8 +53,7 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit,
         }
     }
 
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("What's new", style = MaterialTheme.typography.titleMedium)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             failed -> {
                 Text("Couldn't load release notes")
@@ -64,7 +62,7 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit,
             entries == null -> FishBar()
             entries.isEmpty() -> Text("No releases yet")
             else -> {
-                val (shown, older) = splitNotes(entries, installedBuild, latestBuild)
+                val (shown, older) = splitNotes(entries, installedBuild, latestBuild, atMost = 3)
                 shown.forEach { ReleaseNote(it) }
                 if (older.isNotEmpty()) {
                     TextButton(onClick = { history = !history }) {
@@ -74,17 +72,17 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit,
                 }
             }
         }
-        TextButton(onClick = onClose) { Text("Close") }
     }
 }
 
 /**
  * The notes to show straight away, and those to keep behind the history button. With an update
- * waiting, that's every build it brings; otherwise it's just the newest.
+ * waiting, that's the builds it brings, newest first and no more than [atMost]; otherwise it's just the newest.
  */
-internal fun splitNotes(notes: List<Releases.Note>, installedBuild: Int?, latestBuild: Int?): Pair<List<Releases.Note>, List<Releases.Note>> {
-    val (update, others) = notes.partition { installedBuild != null && it.build > installedBuild && (latestBuild == null || it.build <= latestBuild) }
-    return if (update.isEmpty()) notes.take(1) to notes.drop(1) else update to others
+internal fun splitNotes(notes: List<Releases.Note>, installedBuild: Int?, latestBuild: Int?, atMost: Int = Int.MAX_VALUE): Pair<List<Releases.Note>, List<Releases.Note>> {
+    val update = notes.filter { installedBuild != null && it.build > installedBuild && (latestBuild == null || it.build <= latestBuild) }
+    val shown = update.ifEmpty { notes }.take(if (update.isEmpty()) 1 else atMost)
+    return shown to notes - shown.toSet()
 }
 
 @Composable

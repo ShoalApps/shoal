@@ -266,5 +266,15 @@
   "{0} has an update": "{0} has an update",
   "{0} updates ready": "{0} updates ready",
   "Download size: {0}": "Download size: {0}",
-  "Tap to open it again": "Tap to open it again"
+  "Tap to open it again": "Tap to open it again",
+  "Details": "Details",
+  "Version": "Version",
+  "App size": "App size",
+  "Picture {0} of {1}": "Picture {0} of {1}",
+  "This app": "This app",
+  "Updates wait until you turn this off or tap Update here": "Updates wait until you turn this off or tap Update here",
+  "See how it's made on GitHub": "See how it's made on GitHub",
+  "App info": "App info",
+  "Permissions, storage and notifications in Android's settings": "Permissions, storage and notifications in Android's settings",
+  "Removes the app and what it keeps on this phone": "Removes the app and what it keeps on this phone"
 }

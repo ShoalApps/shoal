@@ -2,6 +2,7 @@
 
 package io.github.shoalapps.shoal.ui
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -21,7 +22,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,8 +30,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -46,7 +45,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.github.shoalapps.common.ui.LocalisedIcon as Icon
@@ -77,18 +76,12 @@ import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * One app, with the one button that matters now. Tapping the row shows its versions, its notes
- * and everything else you can do with it.
- */
+/** One app, with the one button that matters now. Tapping the row opens its page. */
 @Composable
-internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: Boolean, showMessage: Boolean, onInstall: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: Boolean, showMessage: Boolean, onInstall: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val icon: Drawable? = remember(state.installed) { runCatching { context.packageManager.getApplicationIcon(app.packageName) }.getOrNull() }
     val busy = state.progress != null
-    var open by rememberSaveable { mutableStateOf(false) }
-    var showNotes by rememberSaveable { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val size = Graph.downloadSize(app)?.takeIf { !busy }?.let { Formatter.formatShortFileSize(context, it) }
     Surface(
@@ -97,9 +90,7 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
         modifier = modifier.fillMaxWidth().testTag("app-${app.packageName}"),
     ) {
         Column(
-            Modifier
-                .clickable(onClickLabel = AppLanguage.text(if (open) "Show less" else "Show more")) { open = !open }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.clickable(onClickLabel = AppLanguage.text("Details"), onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
@@ -111,7 +102,7 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                 Column(Modifier.padding(horizontal = 14.dp).weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(app.name, localise = false, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                        Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, Modifier.padding(start = 2.dp).size(18.dp), tint = quiet)
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.padding(start = 2.dp).size(18.dp), tint = quiet)
                     }
                     when {
                         state.updateAvailable -> Text(AppLanguage.text("Build") + " ${state.installed} → ${state.latest?.build}" + (size?.let { " · $it" } ?: ""), localise = false, style = MaterialTheme.typography.bodySmall, color = quiet)
@@ -127,74 +118,66 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                     busy -> Unit
                     state.installed == null -> Button(onClick = onInstall, enabled = state.latest != null) { Text("Install") }
                     state.updateAvailable && !held -> Button(onClick = onInstall) { Text("Update") }
-                    app == Catalog.manager -> FilledTonalButton(onClick = { showNotes = !showNotes }, shape = RoundedCornerShape(14.dp)) { Text("What's new") }
-                    else -> FilledTonalButton(onClick = {
-                        context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
-                    }, shape = RoundedCornerShape(14.dp)) { Text("Open") }
+                    app == Catalog.manager -> FilledTonalButton(onClick = onOpen, shape = RoundedCornerShape(14.dp)) { Text("What's new") }
+                    else -> FilledTonalButton(onClick = { launch(context, app) }, shape = RoundedCornerShape(14.dp)) { Text("Open") }
                 }
             }
-            // What the update brings, before deciding on it. The rest is a tap away.
+            // What the update brings, before deciding on it. The rest is on its page.
             val latest = state.latest
-            if (state.updateAvailable && latest != null && !held && !showNotes) {
+            if (state.updateAvailable && latest != null && !held) {
                 val changes = Changelog.changes(app, state.installed, latest.build)
                 if (changes.isNotEmpty()) Column(Modifier.padding(top = 10.dp)) {
                     ChangeList(changes.take(SHOWN_CHANGES))
-                    if (changes.size > SHOWN_CHANGES) TextButton(onClick = { showNotes = true }) { Text("Show ${changes.size - SHOWN_CHANGES} more") }
+                    if (changes.size > SHOWN_CHANGES) TextButton(onClick = onOpen) { Text("Show ${changes.size - SHOWN_CHANGES} more") }
                 }
             }
-            state.progress?.let { p ->
-                Column(Modifier.padding(top = 12.dp)) {
-                    FishBar(progress = p.takeIf { it >= 0f })
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (p >= 0f) "Downloading ${(p * 100).toInt()}%" else "Installing…", style = MaterialTheme.typography.labelMedium)
-                        state.download?.let { d ->
-                            fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-                            Text(
-                                " · " + if (d.total != null) "${size(d.done)} / ${size(d.total)}" else size(d.done), localise = false,
-                                style = MaterialTheme.typography.labelMedium, color = quiet,
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (p >= 0f) TextButton(onClick = { Graph.cancelDownload(app) }) { Text("Cancel") }
-                    }
-                }
+            if (busy) InstallProgress(app, state, Modifier.padding(top = 12.dp))
+            if (showMessage) InstallMessage(state, onInstall, Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+internal fun launch(context: Context, app: ShoalApp) {
+    context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
+}
+
+/** The cuttlefish bringing the download in, and how far it has got. */
+@Composable
+internal fun InstallProgress(app: ShoalApp, state: AppState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val p = state.progress ?: return
+    Column(modifier) {
+        FishBar(progress = p.takeIf { it >= 0f })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (p >= 0f) "Downloading ${(p * 100).toInt()}%" else "Installing…", style = MaterialTheme.typography.labelMedium)
+            state.download?.let { d ->
+                fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+                Text(
+                    " · " + if (d.total != null) "${size(d.done)} / ${size(d.total)}" else size(d.done), localise = false,
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            state.message?.takeIf { showMessage }?.let {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = if (state.messageKind == AppState.MessageKind.INFO) quiet else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                    when (state.messageKind) {
-                        AppState.MessageKind.INSTALL -> TextButton(onClick = onInstall) { Text("Try again") }
-                        AppState.MessageKind.CHECK -> TextButton(onClick = { scope.launch { Graph.check() } }) { Text("Try again") }
-                        AppState.MessageKind.PERMISSION -> TextButton(onClick = {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
-                        }) { Text("Allow") }
-                        AppState.MessageKind.INFO -> Unit
-                    }
-                }
-            }
-            if (open) {
-                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (state.updateAvailable) Text(app.description, style = MaterialTheme.typography.bodySmall, color = quiet)
-                    app.formerly?.let { Text("Formerly $it", style = MaterialTheme.typography.bodySmall, color = quiet) }
-                    Text(versionLine(state), style = MaterialTheme.typography.bodySmall, color = quiet)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { showNotes = !showNotes }) { Text("What's new") }
-                        TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${app.repo}"))) } }) { Text("Source code") }
-                        // A version being kept can still be updated by hand, without letting go of the hold.
-                        if (held && state.updateAvailable) TextButton(onClick = onInstall, enabled = !busy) { Text("Update") }
-                        if (state.installed != null || held) {
-                            TextButton(onClick = { Graph.store.setHeld(app.packageName, !held) }, enabled = !busy) { Text(if (held) "Allow updates" else "Keep this version") }
-                        }
-                        if (state.installed != null && app != Catalog.manager) {
-                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))) }) { Text("Uninstall") }
-                        }
-                    }
-                }
-            }
-            if (app == Catalog.manager && held) {
-                Text("Keeping Cuttle Apps on this version means it won't get fixes.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
-            }
-            if (showNotes) ReleaseNotes(app, state.latest?.build, onClose = { showNotes = false }, installedBuild = state.installed)
+            Spacer(Modifier.weight(1f))
+            if (p >= 0f) TextButton(onClick = { Graph.cancelDownload(app) }) { Text("Cancel") }
+        }
+    }
+}
+
+/** What went wrong, with the button that puts it right. */
+@Composable
+internal fun InstallMessage(state: AppState, onInstall: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val message = state.message ?: return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(message, style = MaterialTheme.typography.bodySmall, color = if (state.messageKind == AppState.MessageKind.INFO) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+        when (state.messageKind) {
+            AppState.MessageKind.INSTALL -> TextButton(onClick = onInstall) { Text("Try again") }
+            AppState.MessageKind.CHECK -> TextButton(onClick = { scope.launch { Graph.check() } }) { Text("Try again") }
+            AppState.MessageKind.PERMISSION -> TextButton(onClick = {
+                runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
+            }) { Text("Allow") }
+            AppState.MessageKind.INFO -> Unit
         }
     }
 }
@@ -211,14 +194,6 @@ private fun latestChange(app: ShoalApp, installed: Int): String? {
     }
 }
 
-private fun versionLine(s: AppState): String = when {
-    s.installed == null && s.latest != null -> "Not installed · build ${s.latest.build} available"
-    s.installed == null -> "Not installed"
-    s.updateAvailable -> "Build ${s.installed} installed · build ${s.latest!!.build} available"
-    s.latest != null -> "Build ${s.installed} · up to date"
-    else -> "Build ${s.installed}"
-}
-
 /** Each app's icon as (tile, cuttlefish). */
 private fun cuttleIcon(app: ShoalApp): Pair<Int, Int> = when (app) {
     Catalog.video -> R.drawable.app_cuttletube_tile to R.drawable.app_cuttletube
@@ -232,7 +207,7 @@ private fun cuttleIcon(app: ShoalApp): Pair<Int, Int> = when (app) {
  * bubbles rising out of it. Nothing happens if animations are off.
  */
 @Composable
-internal fun BubblingIcon(app: ShoalApp) {
+internal fun BubblingIcon(app: ShoalApp, side: Dp = 52.dp) {
     val (tile, cuttlefish) = cuttleIcon(app)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
     val source = remember { MutableInteractionSource() }
@@ -252,7 +227,7 @@ internal fun BubblingIcon(app: ShoalApp) {
     }
     val ring = MaterialTheme.colorScheme.primary
     Box(
-        Modifier.size(52.dp).hoverable(source).pointerInput(Unit) {
+        Modifier.size(side).hoverable(source).pointerInput(Unit) {
             // Only watches: the press still scrolls the list or reaches the card.
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -262,7 +237,7 @@ internal fun BubblingIcon(app: ShoalApp) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.matchParentSize().clip(RoundedCornerShape(16.dp)).drawWithContent {
+            Modifier.matchParentSize().clip(RoundedCornerShape(side * (16f / 52f))).drawWithContent {
                 drawContent()
                 val shine = time.value / .45f
                 if (shine < 1f) {
@@ -277,8 +252,8 @@ internal fun BubblingIcon(app: ShoalApp) {
             },
             contentAlignment = Alignment.Center,
         ) {
-            Image(painterResource(tile), null, Modifier.requiredSize(76.dp))
-            Image(painterResource(cuttlefish), null, Modifier.requiredSize(76.dp))
+            Image(painterResource(tile), null, Modifier.requiredSize(side * (76f / 52f)))
+            Image(painterResource(cuttlefish), null, Modifier.requiredSize(side * (76f / 52f)))
         }
         Canvas(Modifier.matchParentSize()) {
             val t = time.value
