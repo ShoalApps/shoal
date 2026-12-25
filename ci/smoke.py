@@ -181,18 +181,22 @@ def finish_install(label, before):
 
 def keep_cuttle_apps():
     """Keeps Cuttle Apps on the build being tried, or updating everything would replace it with the last release."""
+    if find("Keeping this version"):
+        return
+
     def opened():
         seen = nodes()
-        if button := find("Keep this version", seen=seen) or find("Allow updates", seen=seen):
-            return button
+        if find("Version", seen=seen):
+            return True
         # The rows move as each app's changes load, so a tap can miss.
         rows = [n for n in seen if n[0] == "Cuttle Apps"]
-        if len(rows) > 1 and not find("Source code", seen=seen):
+        if len(rows) > 1:
             tap(max(rows, key=lambda n: n[2]))
         return None
-    button = wait("a version to keep", opened)
-    if button[0] == "Keep this version":
-        tap(button)
+    wait("Cuttle Apps' page", opened)
+    tap(scroll_to("Keep this version"))
+    shell("input keyevent BACK")
+    wait("Cuttle Apps to be kept", lambda: find("Keeping this version"))
 
 
 def scroll_to(text):
@@ -286,14 +290,18 @@ def main():
     wait("CuttleNotes to be up to date", lambda: find("Open", near="CuttleNotes"))
     shot("updated")
 
-    row = next(n for n in nodes() if n[0].startswith("CuttleNotes"))
-    tap(row)
-    wait("the row to open", lambda: find("Uninstall"))
-    # The highest one is the button along the top, for every app's changes.
-    tap(max((n for n in nodes() if n[0] == "What's new"), key=lambda n: n[2]))
-    # Now it's also the notes' own heading.
-    wait("CuttleNotes' notes", lambda: sum(n[0] == "What's new" for n in nodes()) > 2)
-    shot("row_open")
+    tap(next(n for n in nodes() if n[0].startswith("CuttleNotes")))
+    wait("CuttleNotes' page", lambda: find("Version"))
+    time.sleep(2)
+    shot("app_page")
+    tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
+    shot("picture")
+    shell("input keyevent BACK")
+    time.sleep(1)
+    scroll_to("Uninstall")
+    shot("app_page_end")
+    shell("input keyevent BACK")
+    wait("the list of apps again", lambda: find("Settings"))
 
     adb("uninstall", NOTES)
     shell(f"am force-stop {PKG}")

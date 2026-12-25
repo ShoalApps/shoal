@@ -60,13 +60,15 @@ class MainActivity : ComponentActivity() {
                 }
                 // Coming back to the list finds it where it was left.
                 val kept = rememberSaveableStateHolder()
-                when (screen) {
+                val app = screen.removePrefix(APP).takeIf { it != screen }?.let(io.github.shoalapps.shoal.data.Catalog::of)
+                if (app != null) io.github.shoalapps.shoal.ui.AppPage(app, onBack = { screen = "home" })
+                else when (screen) {
                     "setup" -> io.github.shoalapps.shoal.ui.SetupScreen(onDone = { Graph.store.setupDone = true; screen = "home" })
                     "settings" -> SettingsScreen(onBack = { screen = "home" }, onSetup = { screen = "setup" }, onHistory = { screen = "history" })
                     "history" -> io.github.shoalapps.shoal.ui.UpdateHistoryScreen(onBack = { screen = "settings" })
                     "changes" -> io.github.shoalapps.shoal.ui.ChangesScreen(onBack = { screen = "home" })
                     "accounts" -> io.github.shoalapps.shoal.ui.AccountsScreen(onBack = { screen = "home" })
-                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }, onChanges = { screen = "changes" }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false }) }
+                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }, onChanges = { screen = "changes" }, onApp = { screen = APP + it.packageName }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false }) }
                 }
             }
         }
@@ -120,6 +122,8 @@ class MainActivity : ComponentActivity() {
         /** Opens Cuttle Apps and starts every update that's ready. */
         const val ACTION_UPDATE_ALL = "io.github.shoalapps.shoal.UPDATE_ALL"
         const val EXTRA_PACKAGE = "package"
+        /** An app's page, followed by its package name. */
+        private const val APP = "app:"
         private const val STATE_SCREEN = "screen"
     }
 }

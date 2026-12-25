@@ -3,7 +3,6 @@ package io.github.shoalapps.shoal.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +35,7 @@ import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit, installedBuild: Int? = null) {
+internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, modifier: Modifier = Modifier, installedBuild: Int? = null) {
     val entries = Changelog.of(app)
     var failed by remember(app, latestBuild) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -54,8 +53,7 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit,
         }
     }
 
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("What's new", style = MaterialTheme.typography.titleMedium)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             failed -> {
                 Text("Couldn't load release notes")
@@ -74,7 +72,6 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit,
                 }
             }
         }
-        TextButton(onClick = onClose) { Text("Close") }
     }
 }
 
