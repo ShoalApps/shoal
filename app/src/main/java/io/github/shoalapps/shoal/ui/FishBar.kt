@@ -48,7 +48,7 @@ internal fun FishBar(modifier: Modifier = Modifier, progress: Float? = null, beh
     val lap by swim.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "lap")
     val reached by animateFloatAsState(progress?.coerceIn(0f, 1f) ?: 0f, tween(300), label = "reached")
     val colour = MaterialTheme.colorScheme.primary
-    val water = MaterialTheme.colorScheme.outlineVariant
+    val water = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
     val spoken = if (progress != null) Modifier.progressSemantics(progress.coerceIn(0f, 1f)) else Modifier.progressSemantics()
     Canvas(modifier.then(spoken).fillMaxWidth().height(36.dp).clipToBounds()) {
         val beat = if (moves) stroke else 0f
