@@ -370,7 +370,8 @@ def main():
     crashes()
     worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
     note(worker)
-    if "Could not instantiate" in worker or "Could not create Worker" in worker:
+    # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
+    if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
         fail("the hourly check couldn't start")
     note("Everything worked")
 
