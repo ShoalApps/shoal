@@ -243,12 +243,15 @@ def main():
     open_app()
     get_home()
     shot("home_dark")
-    jobs = re.findall(rf"JOB #u0a\d+/(\d+):.*{re.escape(PKG)}", shell(f"dumpsys jobscheduler {PKG}"))
+    listed = shell(f"dumpsys jobscheduler {PKG}")
+    # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:#u0a213/3: …".
+    jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:@?([\w.]+)[:@])?#u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
     note(f"Scheduled jobs: {jobs}")
     if not jobs:
+        note("\n".join(line for line in listed.splitlines() if "JOB" in line))
         fail("the daily check isn't scheduled")
-    for job in set(jobs):
-        note(shell(f"cmd jobscheduler run -f {PKG} {job}"))
+    for space, job in jobs:
+        note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
     time.sleep(10)
     crashes()
     worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")

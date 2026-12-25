@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,19 +64,20 @@ internal fun MethodCard(preferred: String, shizuku: Installer.ShizukuState, key:
             if (method == Installer.Method.STANDARD || method == null) {
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (shizuku) {
-                        Installer.ShizukuState.NEEDS_PERMISSION -> FilledTonalButton(onClick = { Installer.requestShizuku(); onChanged() }) {
+                        Installer.ShizukuState.NEEDS_PERMISSION -> Button(onClick = { Installer.requestShizuku(); onChanged() }) {
                             Text(if (Installer.helperPackage(context) == Installer.SHEVERY_PACKAGE) "Allow Shevery" else "Allow Shizuku")
                         }
-                        Installer.ShizukuState.NOT_RUNNING -> FilledTonalButton(onClick = {
+                        Installer.ShizukuState.NOT_RUNNING -> Button(onClick = {
                             Installer.helperPackage(context)?.let { pkg -> runCatching { context.startActivity(context.packageManager.getLaunchIntentForPackage(pkg)) } }
                         }) { Text(if (Installer.helperPackage(context) == Installer.SHEVERY_PACKAGE) "Start Shevery" else "Start Shizuku") }
-                        Installer.ShizukuState.NOT_INSTALLED -> FilledTonalButton(onClick = {
+                        Installer.ShizukuState.NOT_INSTALLED -> Button(onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Installer.SHEVERY_DOWNLOAD))) }
                         }) { Text("Get Shevery") }
                         Installer.ShizukuState.READY -> Unit
                     }
                     val scope = rememberCoroutineScope()
-                    OutlinedButton(onClick = {
+                    // The card's own colour, which stands out on it in every palette.
+                    TextButton(colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current), onClick = {
                         scope.launch {
                             if (Installer.hasRoot()) {
                                 Graph.store.rootGranted = true

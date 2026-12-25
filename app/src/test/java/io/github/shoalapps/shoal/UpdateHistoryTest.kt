@@ -46,6 +46,13 @@ class UpdateHistoryTest {
         assertEquals(2, otherApp.size)
     }
 
+    @Test fun puttingAnAppBackLaterIsRecorded() {
+        val first = UpdateHistory.add(emptyList(), UpdateHistory.success(app, Attempt(41, 42, 0), 42, 10))
+        val later = UpdateHistory.success(app, Attempt(null, 42, day), 42, day)
+        assertEquals(Kind.INSTALLED, UpdateHistory.add(first, later).first().kind)
+        assertEquals(2, UpdateHistory.add(first, later).size)
+    }
+
     @Test fun repeatedFailuresAreAllKept() {
         val f = UpdateHistory.failure(app, Attempt(41, 42, 0), "Install failed", 10)
         assertEquals(2, UpdateHistory.add(UpdateHistory.add(emptyList(), f), f).size)

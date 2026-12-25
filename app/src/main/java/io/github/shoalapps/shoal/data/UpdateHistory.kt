@@ -32,6 +32,9 @@ object UpdateHistory {
     /** How long an unfinished install is remembered before it's recorded as not finishing. */
     const val ATTEMPT_EXPIRY_MILLIS = 24 * 60 * 60 * 1000L
 
+    /** Later than this, the same build going in again is an app that was uninstalled and put back. */
+    const val REPEAT_MILLIS = 10 * 60 * 1000L
+
     fun add(entries: List<HistoryEntry>, entry: HistoryEntry, limit: Int = LIMIT): List<HistoryEntry> =
         if (isRepeat(entries, entry)) entries else (listOf(entry) + entries).take(limit)
 
@@ -42,7 +45,7 @@ object UpdateHistory {
     fun isRepeat(entries: List<HistoryEntry>, entry: HistoryEntry): Boolean {
         if (entry.kind == HistoryEntry.Kind.FAILED) return false
         val last = entries.firstOrNull { it.packageName == entry.packageName } ?: return false
-        return last.kind != HistoryEntry.Kind.FAILED && last.toBuild == entry.toBuild
+        return last.kind != HistoryEntry.Kind.FAILED && last.toBuild == entry.toBuild && entry.time - last.time < REPEAT_MILLIS
     }
 
     /** The entry for an install that went in. Installing over an existing build counts as an update. */

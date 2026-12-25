@@ -88,7 +88,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
                     Choices(
                         "Install with",
                         "Automatic uses Shevery or Shizuku if running, then root if you've allowed it, otherwise Android's installer.",
-                        listOf("Automatic", "Android", "Shevery", "Root"),
+                        listOf("Auto", "Android", "Shevery", "Root"),
                         keys.indexOf(s.installMethod).coerceAtLeast(0), sh,
                     ) { i -> store.updateSettings { it.copy(installMethod = keys[i]) } }
                 }
