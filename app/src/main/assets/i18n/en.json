@@ -18,6 +18,7 @@
   "Android can otherwise put off Cuttle Apps' daily update check, sometimes for days.": "Android can otherwise put off Cuttle Apps' daily update check, sometimes for days.",
   "Android confirms each install. On Android 12 and later, apps installed from here can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root.": "Android confirms each install. On Android 12 and later, apps installed from here can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root.",
   "Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.": "Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.",
+  "Android needs you to let Cuttle Apps install apps first": "Android needs you to let Cuttle Apps install apps first",
   "Anglerfish.apk": "Anglerfish.apk",
   "Anonymous crash and error reports help fix bugs. Never your accounts or history.": "Anonymous crash and error reports help fix bugs. Never your accounts or history.",
   "Apache License 2.0, by RikkaApps": "Apache License 2.0, by RikkaApps",

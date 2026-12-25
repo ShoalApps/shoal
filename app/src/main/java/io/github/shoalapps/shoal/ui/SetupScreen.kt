@@ -130,7 +130,9 @@ fun SetupScreen(onDone: () -> Unit) {
                     Text("Your other Cuttle apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.", style = MaterialTheme.typography.bodyMedium)
                     others.forEach { app ->
-                        Step(app.name, if (battery(context, app.packageName)) "Battery optimisation is off for this app." else "Battery optimisation is on for this app.", battery(context, app.packageName), "Open ${app.name}'s page") {
+                        // Android's page has the installed copy's own name, which may be from before the rename.
+                        val name = remember(app, tick) { runCatching { context.packageManager.run { getApplicationLabel(getApplicationInfo(app.packageName, 0)).toString() } }.getOrDefault(app.name) }
+                        Step(name, if (battery(context, app.packageName)) "Battery optimisation is off for this app." else "Battery optimisation is on for this app.", battery(context, app.packageName), "Open $name's page") {
                             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
                         }
                     }

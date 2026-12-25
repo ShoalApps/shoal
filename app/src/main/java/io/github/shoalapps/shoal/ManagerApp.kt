@@ -79,7 +79,7 @@ data class AppState(
 
 
     /** What a message is about, which decides what "Try again" does. */
-    enum class MessageKind { INFO, CHECK, INSTALL }
+    enum class MessageKind { INFO, CHECK, INSTALL, PERMISSION }
 
     val updateAvailable get() = installed != null && latest != null && latest.build > installed
 }
@@ -343,6 +343,9 @@ object Graph {
         visibleSince = ++visits
         methodChanged()
         refreshInstalled()
+        if (app.packageManager.canRequestPackageInstalls()) {
+            for (a in Catalog.apps) set(a) { if (it.messageKind == AppState.MessageKind.PERMISSION) it.copy(message = null, messageKind = AppState.MessageKind.CHECK) else it }
+        }
         if (waiting.isEmpty()) return
         val visit = visits
         scope.launch {
@@ -355,7 +358,11 @@ object Graph {
                 waiting.remove(pkg)
                 if (state(app).progress != null) {
                     recordFailure(app, "The install didn't finish")
-                    set(app) { it.copy(progress = null, message = "The install didn't finish", messageKind = AppState.MessageKind.INSTALL) }
+                    set(app) {
+                        // Without this permission, Android's settings came up instead of its question.
+                        if (this@Graph.app.packageManager.canRequestPackageInstalls()) it.copy(progress = null, message = "The install didn't finish", messageKind = AppState.MessageKind.INSTALL)
+                        else it.copy(progress = null, message = "Android needs you to let Cuttle Apps install apps first", messageKind = AppState.MessageKind.PERMISSION)
+                    }
                 }
             }
         }

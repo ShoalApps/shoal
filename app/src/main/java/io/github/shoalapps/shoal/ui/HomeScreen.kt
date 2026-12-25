@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,8 +121,11 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         group("Not installed", groups[HomeGroup.NOT_INSTALLED].orEmpty())
         add(HomeItem.Status)
     }
+    var shown by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(highlight) {
-        // Opened from another app's "Check for updates": bring that app into view (MainActivity checks).
+        // Opened from another app's "Check for updates": bring that app into view, once (MainActivity checks).
+        if (highlight == shown) return@LaunchedEffect
+        shown = highlight
         val i = items.indexOfFirst { it.key == highlight }
         if (i >= 0) listState.animateScrollToItem(i)
     }

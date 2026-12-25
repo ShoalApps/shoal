@@ -5,6 +5,7 @@ package io.github.shoalapps.shoal.ui
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.provider.Settings
 import android.text.format.Formatter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -153,6 +154,9 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                     when (state.messageKind) {
                         AppState.MessageKind.INSTALL -> TextButton(onClick = onInstall) { Text("Try again") }
                         AppState.MessageKind.CHECK -> TextButton(onClick = { scope.launch { Graph.check() } }) { Text("Try again") }
+                        AppState.MessageKind.PERMISSION -> TextButton(onClick = {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
+                        }) { Text("Allow") }
                         AppState.MessageKind.INFO -> Unit
                     }
                 }
