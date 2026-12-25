@@ -404,8 +404,12 @@ def main():
     shot("ready_to_install")
     tap(wait("that notification", lambda: find("Ready to install: CuttleTube")))
     tap(wait("Android's question", lambda: find("Install") if any("Do you want to" in n[0] for n in nodes()) else None))
-    wait("CuttleTube to be installed", lambda: build_of(TUBE), 120)
-    wait("the list to show it", lambda: find("Open", near="CuttleTube"))
+    if older.exists():
+        wait("CuttleTube to be installed", lambda: build_of(TUBE), 120)
+        wait("the list to show it", lambda: find("Open", near="CuttleTube"))
+    else:
+        # A pull request's build isn't signed with the release key, so Android refuses to have both: they share a permission.
+        wait("Android's answer about CuttleTube", lambda: any("DUPLICATE_PERMISSION" in n[0] for n in nodes()), 120)
     crashes()
     if "DownloadService" in shell(f"dumpsys activity services {PKG}"):
         fail("the download's service is still running")
