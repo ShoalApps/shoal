@@ -76,6 +76,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         notify(
             READY, if (apps.size == 1) "${apps[0].name} has an update" else "${apps.size} app updates",
             lines(apps, changes).ifEmpty { listOf(AppLanguage.translate("Tap to install")) }, null,
+            button = if (apps.size == 1) "Update" else "Update all",
         )
     }
 
@@ -84,16 +85,21 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (apps.size == 1) changes[apps[0]].orEmpty().take(6)
         else apps.mapNotNull { app -> changes[app]?.firstOrNull()?.let { "${app.name}: $it" } }
 
-    private fun notify(id: Int, title: String, lines: List<String>, opens: String?) {
+    private fun notify(id: Int, title: String, lines: List<String>, opens: String?, button: String? = null) {
         val ctx = applicationContext
         if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val intent = Intent(ctx, MainActivity::class.java)
         if (opens != null) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(opens))
         val open = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val update = button?.let {
+            val start = Intent(ctx, MainActivity::class.java).setAction(MainActivity.ACTION_UPDATE_ALL)
+            NotificationCompat.Action(R.drawable.ic_w_update, AppLanguage.translate(it), PendingIntent.getActivity(ctx, id, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_cuttle)
             .setContentTitle(AppLanguage.translate(title))
             .apply {
+                update?.let(::addAction)
                 lines.firstOrNull()?.let { setContentText(it) }
                 if (lines.size > 1) setStyle(NotificationCompat.InboxStyle().also { style -> lines.forEach(style::addLine) })
             }

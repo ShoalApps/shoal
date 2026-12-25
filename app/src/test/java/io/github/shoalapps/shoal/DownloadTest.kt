@@ -133,6 +133,78 @@ class DownloadTest {
         assertEquals(setOf("$pkg-6.apk", "${Catalog.social.packageName}-3.apk", "new.part", "other.txt"), dir.root.list()!!.toSet())
     }
 
+    private val apk = "0123456789".repeat(30_000)
+
+    /** Serves [apk] as GitHub does, parts included. Answers listed in [cuts] stop after that many bytes. */
+    private fun server(asked: MutableList<String?>, cuts: MutableList<Int>, tag: () -> String = { "\"one\"" }) = OkHttpClient.Builder().addInterceptor { chain ->
+        val range = chain.request().header("Range")
+        asked += range
+        val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+        val cut = cuts.removeFirstOrNull()
+        val sent = Buffer().writeUtf8(apk.substring(from, if (cut == null) apk.length else from + cut))
+        val stream = object : Source {
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                val n = sent.read(sink, byteCount)
+                if (n < 0 && cut != null) throw IOException("connection lost")
+                return n
+            }
+            override fun timeout(): Timeout = Timeout.NONE
+            override fun close() = Unit
+        }.buffer()
+        val body = object : ResponseBody() {
+            override fun contentType(): MediaType? = null
+            override fun contentLength(): Long = (apk.length - from).toLong()
+            override fun source(): BufferedSource = stream
+        }
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).message("OK").body(body)
+            .code(if (range == null) 200 else 206).header("ETag", tag()).header("Accept-Ranges", "bytes")
+            .apply { if (range != null) header("Content-Range", "bytes $from-${apk.length - 1}/${apk.length}") }.build()
+    }.build()
+
+    private suspend fun fetch(http: OkHttpClient, onProgress: (Releases.Progress) -> Unit = {}) =
+        Releases.download(http, release, dir.root, allowDownload = { true }, abi = null, verified = { false }, retryDelay = 0, onProgress = onProgress)
+
+    @Test fun aDroppedConnectionCarriesOnByItself() = runBlocking {
+        val asked = mutableListOf<String?>()
+        val seen = mutableListOf<Releases.Progress>()
+        val result = fetch(server(asked, mutableListOf(100_000, 50_000))) { seen += it }
+        assertEquals(apk, result.readText())
+        assertEquals(listOf(null, "bytes=100000-", "bytes=150000-"), asked)
+        assertEquals(seen.sortedBy { it.done }, seen)
+        assertTrue(seen.all { it.total == apk.length.toLong() })
+        assertEquals(listOf(result.name), dir.root.list()!!.toList())
+    }
+
+    @Test fun aLaterTryCarriesOnFromWhatWasKept() = runBlocking {
+        val asked = mutableListOf<String?>()
+        try {
+            fetch(server(asked, mutableListOf(100_000, 0, 0, 0, 0, 0, 0)))
+            fail("Expected it to give up")
+        } catch (_: IOException) { }
+        asked.clear()
+        assertEquals(apk, fetch(server(asked, mutableListOf())).readText())
+        assertEquals(listOf<String?>("bytes=100000-"), asked)
+    }
+
+    @Test fun aFileThatChangedStartsAgain() = runBlocking {
+        val asked = mutableListOf<String?>()
+        var tag = "\"one\""
+        val http = server(asked, mutableListOf(100_000)) { tag.also { tag = "\"two\"" } }
+        assertEquals(apk, fetch(http).readText())
+        assertEquals(listOf(null, "bytes=100000-", null), asked)
+    }
+
+    @Test fun aCancelledDownloadCanBeForgotten() = runBlocking {
+        val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val self = coroutineContext.job
+            fetch(server(mutableListOf(), mutableListOf())) { self.cancel() }
+        }
+        job.join()
+        assertEquals(2, dir.root.list()!!.size)
+        Releases.forgetPart(dir.root, Catalog.video)
+        assertEquals(emptyList<String>(), dir.root.list()!!.toList())
+    }
+
     @Test fun verifiedCachedInstallerWorksWithNetworkDisallowed() = runBlocking {
         val existing = dir.root.resolve(Catalog.video.packageName + "-5.apk").apply { writeText("verified apk") }
         val noNetwork = OkHttpClient.Builder().addInterceptor { error("Offline installation accessed the network") }.build()

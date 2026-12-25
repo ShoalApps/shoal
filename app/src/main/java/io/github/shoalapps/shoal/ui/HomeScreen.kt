@@ -100,7 +100,7 @@ private sealed interface HomeItem {
 }
 
 @Composable
-fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}) {
+fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}, updateAsked: Boolean = false, onUpdateStarted: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by Graph.store.settings.collectAsState()
@@ -155,6 +155,13 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
     var askMobileData by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun download(start: (Boolean) -> Unit) {
         if (NetworkPolicy.needsMobileData()) askMobileData = { start(true) } else start(false)
+    }
+    LaunchedEffect(updateAsked) {
+        if (!updateAsked) return@LaunchedEffect
+        // There may be something newer than what the notification or widget knew about.
+        Graph.checkIfStale()
+        if (NetworkPolicy.allowed() && Catalog.apps.any(Graph::eligible)) download { Graph.startUpdateAll(it) }
+        onUpdateStarted()
     }
 
     Scaffold(
