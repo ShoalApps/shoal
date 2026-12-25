@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -164,7 +164,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
                     title = { Text("Cuttle Apps", fontWeight = FontWeight.Bold) },
                     actions = {
                         IconButton(onClick = onChanges) {
-                            BadgedBox(badge = { if (unseen) Badge() }) { Icon(Icons.Rounded.NewReleases, "What's new") }
+                            BadgedBox(badge = { if (unseen) Badge() }) { Icon(Icons.Rounded.AutoAwesome, "What's new") }
                         }
                         IconButton(onClick = onAccounts) { Icon(Icons.Rounded.AccountCircle, "Accounts") }
                         IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }

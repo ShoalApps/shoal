@@ -229,7 +229,8 @@ def main():
     row = next(n for n in nodes() if n[0].startswith("CuttleNotes"))
     tap(row)
     wait("the row to open", lambda: find("Uninstall"))
-    tap(find("What's new", near="CuttleNotes"))
+    # The first is the button along the top.
+    tap([n for n in nodes() if n[0] == "What's new"][-1])
     time.sleep(4)
     shot("row_open")
 
@@ -250,6 +251,17 @@ def main():
         open_app("-a android.intent.action.VIEW", f"-d shoal://{host}")
         wait(host, lambda: any(words in n[0] for n in nodes()))
         shot(host)
+
+    # A big download, with animations on to see the loading bar move. Stopping the app ends it.
+    shell("settings put global animator_duration_scale 1")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    button = wait("CuttleTube to be offered", lambda: find("Install", near="CuttleTube"))
+    shell(f"input tap {button[1]} {button[2]}")
+    for _ in range(4):
+        shot("downloading")
+    crashes()
+    shell("settings put global animator_duration_scale 0")
 
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
