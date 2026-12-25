@@ -26,6 +26,27 @@ internal object NotesMarkdown {
         }.filter { it.isNotEmpty() && !upkeep.containsMatchIn(it) }
     }
 
+    /** Every bullet in some notes, in full, for telling whether two builds say the same thing. */
+    fun bullets(markdown: String): Set<String> =
+        parse(markdown).filter { it.kind == NoteBlock.Kind.BULLET }.map(::words).toSet()
+
+    /** Some notes without the bullets that are in [said], or null if those were all they had. */
+    fun without(markdown: String, said: Set<String>): String? {
+        if (bullets(markdown).none { it in said }) return markdown
+        // Each bullet with the lines that carry it on, and whatever stands between them.
+        val parts = mutableListOf(mutableListOf<String>())
+        for (line in markdown.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || bullet.matches(trimmed) || heading.matches(trimmed)) parts += mutableListOf<String>()
+            parts.last() += line
+        }
+        val left = parts.filterNot { part -> parse(part.joinToString("\n")).any { it.kind == NoteBlock.Kind.BULLET && words(it) in said } }
+            .flatten().joinToString("\n").trim()
+        return left.takeIf { rest -> parse(rest).any { it.kind != NoteBlock.Kind.HEADING } }
+    }
+
+    private fun words(block: NoteBlock) = block.spans.joinToString("") { it.text }.trim()
+
     private val upkeep = Regex("""^(Follow shoal-common |Bump |Merge |This build uses the same source)""")
 
     fun parse(markdown: String): List<NoteBlock> {

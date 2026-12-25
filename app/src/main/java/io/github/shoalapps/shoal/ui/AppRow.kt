@@ -199,12 +199,14 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
 
 private const val SHOWN_CHANGES = 3
 
-/** The main change in the build that's installed, while it's still news. */
+/** The main change that's installed, while it's still news. The latest build may only have put the one before right. */
 @Composable
 private fun latestChange(app: ShoalApp, installed: Int): String? {
-    val note = Changelog.of(app)?.firstOrNull { it.build == installed } ?: return null
-    val fresh = remember(note) { System.currentTimeMillis() - note.published < 7 * 24 * 60 * 60 * 1000L }
-    return if (fresh) remember(note) { note.message?.let(NotesMarkdown::titles)?.firstOrNull() } else null
+    val notes = Changelog.of(app) ?: return null
+    return remember(notes, installed) {
+        val week = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L
+        notes.filter { it.build <= installed && it.published > week }.firstNotNullOfOrNull { note -> note.message?.let(NotesMarkdown::titles)?.firstOrNull() }
+    }
 }
 
 private fun versionLine(s: AppState): String = when {

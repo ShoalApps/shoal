@@ -28,7 +28,7 @@ object Changelog {
     fun restore() {
         for (app in Catalog.apps) {
             val kept = runCatching { json.decodeFromString(serializer, file(app).readText()) }.getOrNull() ?: continue
-            if (app.packageName !in notes) notes[app.packageName] = kept
+            if (app.packageName !in notes) notes[app.packageName] = withoutRepeats(kept)
         }
     }
 
@@ -42,6 +42,16 @@ object Changelog {
     internal fun changesBetween(notes: List<Releases.Note>, installed: Int?, latest: Int): List<String> =
         notes.filter { it.build <= latest && if (installed == null) it.build == latest else it.build > installed }
             .flatMap { note -> note.message?.let(NotesMarkdown::titles).orEmpty() }.distinct()
+
+    /**
+     * Each change under the build that first had it. A release made only to put another one right
+     * often lists the same changes again. [notes] are newest first.
+     */
+    internal fun withoutRepeats(notes: List<Releases.Note>): List<Releases.Note> = notes.mapIndexed { i, note ->
+        // Beta and Stable don't show pre-releases, so what those said first still has to be said.
+        val said = notes.drop(i + 1).filter { note.prerelease || !it.prerelease }.flatMap { it.message?.let(NotesMarkdown::bullets).orEmpty() }.toSet()
+        note.copy(message = note.message?.let { NotesMarkdown.without(it, said) })
+    }
 
     /** Every app's builds that changed something worth reading, newest first. */
     fun timeline(): List<Pair<ShoalApp, Releases.Note>> = Catalog.apps
@@ -59,7 +69,7 @@ object Changelog {
         if (!again && known != null && lastBuild == build && now - lastTime < 60 * 60 * 1000L) return@withLock
         val found = Releases.notes(Graph.http, app)
         asked[app.packageName] = build to now
-        notes[app.packageName] = found
+        notes[app.packageName] = withoutRepeats(found)
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = file(app)

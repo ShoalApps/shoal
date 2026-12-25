@@ -1,6 +1,10 @@
 [
   {
-    "title": "Add the widget from Settings",
-    "body": "Settings → Background updates → Add the widget puts it on your home screen, where it shows what's ready and can update everything with one tap."
+    "title": "What's new without the repeats",
+    "body": "Each change is listed once, under the build that first had it, instead of again for every build that followed."
+  },
+  {
+    "title": "A truer widget preview",
+    "body": "The picture you see when adding the widget now looks like the widget."
   }
 ]
