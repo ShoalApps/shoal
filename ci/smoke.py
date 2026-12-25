@@ -15,6 +15,7 @@ from pathlib import Path
 
 PKG = "io.github.shoalapps.shoal"
 NOTES = "io.github.shoalapps.squill"
+TUBE = "io.github.shoalapps.swordfish"
 SHOTS = Path("shots")
 SHOTS.mkdir(exist_ok=True)
 log = (SHOTS / "log.txt").open("w")
@@ -385,8 +386,35 @@ def main():
     shot("carried_on")
     if carried_on < reached:
         fail("the download started again from nothing")
-    shell(f"am force-stop {PKG}")
+
+    # Left on its own, it carries on, then a notification leads back to Android's question.
+    shell("input keyevent HOME")
+    shell("cmd statusbar expand-notifications")
+    for _ in range(2):
+        time.sleep(3)
+        shot("downloading_away")
+    shell("cmd statusbar collapse")
+    if "DownloadService" not in shell(f"dumpsys activity services {PKG}"):
+        note("The download was already over")
+    wait("CuttleTube to be ready to install", lambda: "Ready to install: CuttleTube" in shell("dumpsys notification --noredact"), 240)
+    if PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity"):
+        fail("Cuttle Apps came to the front by itself")
+    shell("cmd statusbar expand-notifications")
+    time.sleep(3)
+    shot("ready_to_install")
+    tap(wait("that notification", lambda: find("Ready to install: CuttleTube")))
+    tap(wait("Android's question", lambda: find("Install") if any("Do you want to" in n[0] for n in nodes()) else None))
+    if older.exists():
+        wait("CuttleTube to be installed", lambda: build_of(TUBE), 120)
+        wait("the list to show it", lambda: find("Open", near="CuttleTube"))
+    else:
+        # A pull request's build isn't signed with the release key, so Android refuses to have both: they share a permission.
+        wait("Android's answer about CuttleTube", lambda: any("DUPLICATE_PERMISSION" in n[0] for n in nodes()), 120)
     crashes()
+    if "DownloadService" in shell(f"dumpsys activity services {PKG}"):
+        fail("the download's service is still running")
+    adb("uninstall", TUBE)
+    shell(f"am force-stop {PKG}")
 
     # The widget: added from Settings, then its button starts the update.
     open_app()

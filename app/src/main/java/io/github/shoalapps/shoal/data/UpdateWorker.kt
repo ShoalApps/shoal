@@ -91,8 +91,9 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         const val CHANNEL = "updates"
         private const val READY = 1
         private const val UPDATED = 2
-        private const val FAILED = 3
+        internal const val FAILED = 3
         internal const val UPDATED_ITSELF = 4
+        private const val QUESTION = 5
         private const val DAY = 24 * 60 * 60 * 1000L
 
         /** An update that didn't go in is left alone for a day, rather than tried again every hour. */
@@ -101,6 +102,12 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         /** Takes away the "has an update" notification once nothing is waiting. */
         fun clearReady(context: Context) = NotificationManagerCompat.from(context).cancel(READY)
+
+        /** Something you started has downloaded, and Android wants to ask about it. */
+        internal fun announceQuestion(context: Context, apps: List<ShoalApp>) =
+            notify(context, QUESTION, "Ready to install: ${apps.joinToString { it.name }}", listOf(AppLanguage.translate("Tap to install")), null)
+
+        fun clearQuestion(context: Context) = NotificationManagerCompat.from(context).cancel(QUESTION)
 
         internal fun notify(ctx: Context, id: Int, title: String, lines: List<String>, opens: String?, button: String? = null) {
             if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

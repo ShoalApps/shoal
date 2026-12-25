@@ -170,7 +170,8 @@ class InstallResultReceiver : BroadcastReceiver() {
                 if (Graph.leaveForLater(pkg)) return
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (!Graph.askLater(pkg, confirm)) context.startActivity(confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> Installer.report(pkg, Installer.Outcome.Installed)
             PackageInstaller.STATUS_FAILURE_ABORTED -> Installer.report(pkg, Installer.Outcome.Failed("Cancelled"))
