@@ -192,6 +192,18 @@ def scroll_to(text):
     fail(f"couldn't find {text}")
 
 
+def on_widget(text):
+    """Something on the widget. The launcher puts it on whichever page has room, so the next one is tried too."""
+    if found := find(text):
+        return found
+    shell("input swipe 950 1300 130 1300 250")
+    time.sleep(1.5)
+    if found := find(text):
+        return found
+    shell("input keyevent HOME")
+    return None
+
+
 def main():
     if Path("apks/debug-tests.apk").exists():
         install("apks/debug.apk")
@@ -343,12 +355,12 @@ def main():
     shell(f"am force-stop {PKG}")
     open_app()
     shell("input keyevent HOME")
-    wait("the widget to show the update", lambda: find("1 update ready"))
+    wait("the widget to show the update", lambda: on_widget("1 update ready"))
     shot("widget")
     tap(find("Update all"))
     finish_install("Update", before)
     shell("input keyevent HOME")
-    wait("the widget to see it's done", lambda: find("All your apps are up to date"))
+    wait("the widget to see it's done", lambda: on_widget("All your apps are up to date"))
     shot("widget_done")
 
     # Dark, and the hourly check as Android would start it.
