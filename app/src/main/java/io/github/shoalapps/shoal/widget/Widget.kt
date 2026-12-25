@@ -55,6 +55,7 @@ class ShoalWidget : GlanceAppWidget() {
         val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
         val main = io.github.shoalapps.shoal.MainActivity::class.java
         val check = actionStartActivity(Intent("io.github.shoalapps.shoal.CHECK_UPDATES").setClass(context, main).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val update = actionStartActivity(Intent(io.github.shoalapps.shoal.MainActivity.ACTION_UPDATE_ALL).setClass(context, main).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         provideContent {
             val (updates, checked) = remember(refreshes.intValue) { prefs.getInt("updates", 0) to Graph.store.lastCheck }
             GlanceTheme {
@@ -72,7 +73,7 @@ class ShoalWidget : GlanceAppWidget() {
                         maxLines = 1,
                     )
                     ButtonRow(
-                        Triple(R.drawable.ic_w_update, if (updates > 0) "Update all" else "Check now", check),
+                        Triple(R.drawable.ic_w_update, if (updates > 0) "Update all" else "Check now", if (updates > 0) update else check),
                         Triple(R.drawable.ic_w_person, "Accounts", open(context, "shoal://accounts", main)),
                     )
                 }

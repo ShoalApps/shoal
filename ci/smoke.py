@@ -262,7 +262,48 @@ def main():
     for _ in range(4):
         shot("downloading")
     crashes()
+
+    # Stopped part-way and opened again, it carries on from there. (Nothing can be read while the bar moves.)
+    def percent():
+        for n in nodes():
+            if match := re.match(r"Downloading (\d+)%", n[0]):
+                return int(match.group(1))
+        return None
+
+    def far_enough():
+        now = percent()
+        return now if now is not None and now >= 40 else None
+
     shell("settings put global animator_duration_scale 0")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    tap(wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube")))
+    reached = wait("part of CuttleTube", far_enough, 240)
+    shell(f"am force-stop {PKG}")
+    open_app()
+    button = wait("CuttleTube to be offered once more", lambda: find("Install", near="CuttleTube"))
+    shell(f"input tap {button[1]} {button[2]}")
+    carried_on = wait("the download to carry on", percent)
+    note(f"CuttleTube's download: stopped at {reached}%, carried on at {carried_on}%")
+    shot("carried_on")
+    if carried_on < reached:
+        fail("the download started again from nothing")
+    shell(f"am force-stop {PKG}")
+    crashes()
+
+    # What the notification's button and the widget do. Cuttle Apps is kept as it is, or it would be replaced
+    # by the last release while being tried out.
+    open_app()
+    get_home()
+    tap(max((n for n in nodes() if n[0] == "Cuttle Apps"), key=lambda n: n[2]))
+    tap(wait("a version to keep", lambda: find("Keep this version")))
+    adb("uninstall", NOTES)
+    install("older/Squill.apk", "-i", PKG)
+    before = build_of(NOTES)
+    shell(f"am force-stop {PKG}")
+    open_app(f"-a {PKG}.UPDATE_ALL")
+    finish_install("Update", before)
+    shot("updated_from_notification")
 
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")

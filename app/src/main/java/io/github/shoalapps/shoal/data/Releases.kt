@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -156,13 +158,13 @@ object Releases {
 
     /**
      * Clears out downloads nothing needs any more: APKs no newer than what's installed, and part
-     * files left behind when Android stopped Cuttle Apps. Recent part files may still be in use.
+     * files left behind a day ago or more. Recent ones may still be in use, or carried on from.
      */
     fun cleanUp(dir: File, installed: Map<String, Int>, now: Long) {
         for (file in dir.listFiles().orEmpty()) {
             val apk = Regex("""(.+)-(\d+)\.apk""").matchEntire(file.name)?.groupValues
             val unneeded = if (apk != null) (apk[2].toIntOrNull() ?: 0) <= (installed[apk[1]] ?: -1)
-                else file.name.endsWith(".part") && now - file.lastModified() > 24 * 60 * 60 * 1000L
+                else isPart(file) && now - file.lastModified() > 24 * 60 * 60 * 1000L
             if (unneeded) file.delete()
         }
     }
@@ -178,52 +180,133 @@ object Releases {
         return (small + release.apkUrl + listOfNotNull(release.app.newAsset?.let { "$folder/$it" })).distinct()
     }
 
-    /** Downloads a release's APK into the cache, reporting progress from 0 to 1. */
+    /**
+     * Downloads a release's APK into the cache, reporting progress from 0 to 1. If the connection
+     * drops it tries again by itself, and what has arrived is kept for the next try to carry on from.
+     */
     suspend fun download(http: OkHttpClient, release: Release, dir: File,
         allowDownload: () -> Boolean = NetworkPolicy::downloadsAllowed,
         abi: String? = Build.SUPPORTED_ABIS?.firstOrNull(),
         verified: (File) -> Boolean = { verify(io.github.shoalapps.shoal.Graph.app, it, release.app) == null },
         onCall: (okhttp3.Call) -> Unit = {},
+        retryDelay: Long = 2_000,
         onProgress: (Progress) -> Unit): File = withContext(Dispatchers.IO) {
         val out = File(dir, "${release.app.packageName}-${release.build}.apk")
         if (out.isFile && verified(out)) return@withContext out
         check(allowDownload()) { "Download paused. Connect to an allowed network; Data Saver takes precedence." }
-        val partial = File.createTempFile("${release.app.packageName}-${release.build}-", ".part", dir)
-        try {
-            fun get(url: String) = http.newCall(Request.Builder().url(url).build()).also(onCall).execute()
-            val candidates = downloadUrls(release, abi)
-            var answer = get(candidates.first())
-            for (next in candidates.drop(1)) {
+        val part = Part(dir, release)
+        part.forgetOthers()
+        val urls = downloadUrls(release, abi)
+        var failures = 0
+        while (true) {
+            val before = part.file.length()
+            try {
+                fetch(http, urls, part, allowDownload, onCall, onProgress)
+                break
+            } catch (e: Exception) {
+                // Only a transfer that can be carried on leaves anything behind.
+                if (!part.resumable) part.forget()
+                ensureActive()
+                if (!part.resumable || e !is java.io.IOException && e !is Paused) throw e
+                failures = if (part.file.length() > before) 1 else failures + 1
+                if (failures > MAX_FAILURES) throw e
+                delay(retryDelay * failures)
+                // Moving between networks takes a moment.
+                for (wait in 1..10) if (!allowDownload()) delay(retryDelay)
+                if (!allowDownload()) throw e
+            }
+        }
+        val saved = part.file.renameTo(out)
+        part.forget()
+        check(saved) { "Couldn't save the download" }
+        out
+    }
+
+    private const val MAX_FAILURES = 4
+
+    private class Paused : IllegalStateException("Download paused by network settings")
+
+    /** An unfinished download, and the server's tag for the exact file it's the start of. */
+    private class Part(private val dir: File, private val release: Release) {
+        val file = File(dir, "${release.app.packageName}-${release.build}.part")
+        private val tagFile = File(dir, "${file.name}.tag")
+        val tag: String? get() = runCatching { tagFile.readText() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        val resumable get() = tag != null
+
+        fun start(tag: String?) {
+            forget()
+            if (tag != null) tagFile.writeText(tag)
+        }
+
+        fun forget() {
+            tagFile.delete()
+            file.delete()
+        }
+
+        /** Unfinished downloads of this app's other builds. */
+        fun forgetOthers() {
+            dir.listFiles().orEmpty()
+                .filter { it.name.startsWith("${release.app.packageName}-") && isPart(it) && it != file && it != tagFile }
+                .forEach { it.delete() }
+        }
+    }
+
+    private fun isPart(file: File) = file.name.endsWith(".part") || file.name.endsWith(".part.tag")
+
+    /** Drops an app's unfinished download, for one you cancelled. */
+    fun forgetPart(dir: File, app: ShoalApp) {
+        dir.listFiles().orEmpty().filter { it.name.startsWith("${app.packageName}-") && isPart(it) }.forEach { it.delete() }
+    }
+
+    /** One go at downloading into [part], carrying on from what it holds if the server still has that same file. */
+    private suspend fun fetch(http: OkHttpClient, urls: List<String>, part: Part, allowDownload: () -> Boolean,
+        onCall: (okhttp3.Call) -> Unit, onProgress: (Progress) -> Unit) = coroutineScope {
+        fun get(from: Long): okhttp3.Response {
+            fun ask(url: String) = http.newCall(
+                Request.Builder().url(url).apply { if (from > 0) header("Range", "bytes=$from-") }.build(),
+            ).also(onCall).execute()
+            var answer = ask(urls.first())
+            for (next in urls.drop(1)) {
                 if (answer.code != 404) break
                 answer.close()
-                answer = get(next)
+                answer = ask(next)
             }
-            answer.use { resp ->
-                check(resp.isSuccessful) { "Download failed (${resp.code})" }
-                val body = resp.body ?: error("Empty download")
-                val total = body.contentLength().takeIf { it > 0 }
-                partial.outputStream().use { sink ->
-                    body.byteStream().use { src ->
-                        val buf = ByteArray(64 * 1024)
-                        var done = 0L
-                        while (true) {
-                            ensureActive()
-                            check(allowDownload()) { "Download paused by network settings" }
-                            val n = src.read(buf)
-                            if (n < 0) break
-                            sink.write(buf, 0, n)
-                            done += n
-                            onProgress(Progress(done, total))
-                        }
+            return answer
+        }
+        val tag = part.tag
+        var done = if (tag != null) part.file.length() else 0L
+        var answer = get(done)
+        if (done > 0) {
+            val same = answer.code == 206 && answer.header("ETag") == tag && answer.header("Content-Range")?.startsWith("bytes $done-") == true
+            if (!same) {
+                // A different file by now, or one that can't be continued: from the start again.
+                if (answer.code == 206 || answer.code == 416) {
+                    answer.close()
+                    part.forget()
+                    answer = get(0)
+                }
+                done = 0
+            }
+        }
+        answer.use { resp ->
+            check(resp.isSuccessful) { "Download failed (${resp.code})" }
+            val body = resp.body ?: error("Empty download")
+            val total = body.contentLength().takeIf { it > 0 }?.plus(done)
+            if (done == 0L) part.start(resp.header("ETag")?.takeIf { it.startsWith('"') && total != null && resp.header("Accept-Ranges") == "bytes" })
+            java.io.FileOutputStream(part.file, true).use { sink ->
+                body.byteStream().use { src ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        ensureActive()
+                        if (!allowDownload()) throw Paused()
+                        val n = src.read(buf)
+                        if (n < 0) break
+                        sink.write(buf, 0, n)
+                        done += n
+                        onProgress(Progress(done, total))
                     }
                 }
             }
-            check(partial.renameTo(out)) { "Couldn't save the download" }
-            out
-        } catch (e: Exception) {
-            // Failed downloads cannot leave a partial APK or damage an existing one.
-            partial.delete()
-            throw e
         }
     }
 

@@ -197,6 +197,8 @@ object Graph {
         @Volatile var job: Job? = null
         @Volatile var call: okhttp3.Call? = null
         @Volatile var done = false
+        /** You stopped it, so what has arrived so far isn't wanted either. */
+        @Volatile var cancelled = false
     }
 
     /** Installs from a tap. It belongs to the app, not the screen, so opening Settings doesn't stop it. */
@@ -214,6 +216,7 @@ object Graph {
     /** Stops a download. Once Android is installing it, it's too late. */
     fun cancelDownload(app: ShoalApp) {
         val download = installing[app.packageName]?.takeIf { !it.done } ?: return
+        download.cancelled = true
         download.job?.cancel()
         // Closing the connection means not waiting for a stalled one.
         scope.launch(Dispatchers.IO) { download.call?.cancel() }
@@ -238,6 +241,7 @@ object Graph {
             if (!download.done) {
                 store.setAttempt(pkg, null)
                 set(app) { it.copy(progress = null, download = null) }
+                if (download.cancelled) withContext(NonCancellable + Dispatchers.IO) { Releases.forgetPart(this@Graph.app.cacheDir, app) }
             }
             installing.remove(pkg)
         }
@@ -298,6 +302,10 @@ object Graph {
             is Installer.Outcome.Failed -> {
                 waiting.remove(pkg)
                 recordFailure(app, outcome.message)
+                // Android couldn't read the file, so trying again needs a new one.
+                if ("INSTALL_PARSE_FAILED" in outcome.message || "INSTALL_FAILED_INVALID_APK" in outcome.message) {
+                    this.app.cacheDir.listFiles { f -> f.name.startsWith("$pkg-") }?.forEach { it.delete() }
+                }
                 set(app) { it.copy(progress = null, download = null, message = outcome.message, messageKind = AppState.MessageKind.INSTALL) }
             }
         }

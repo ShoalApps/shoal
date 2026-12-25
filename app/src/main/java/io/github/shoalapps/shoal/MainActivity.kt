@@ -27,6 +27,9 @@ class MainActivity : ComponentActivity() {
     /** The screen showing; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history, shoal://changes). */
     private val screen = mutableStateOf("home")
 
+    /** "Update" on a notification or "Update all" on the widget was tapped, and the home screen hasn't started yet. */
+    private val updateAsked = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Telemetry.askOnce(this)
@@ -36,6 +39,8 @@ class MainActivity : ComponentActivity() {
             highlight.value = callerOf(intent)
             screenFrom(intent)
             if (intent?.action == ACTION_CHECK_UPDATES) Graph.scope.launch { Graph.check() }
+            // Reopened from the recent apps, this is an old tap.
+            if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) updateFrom(intent)
         } else {
             // Recreated (a theme or language change, say): stay on the open screen, not the launch intent's.
             screen.value = savedInstanceState.getString(STATE_SCREEN) ?: "home"
@@ -61,7 +66,7 @@ class MainActivity : ComponentActivity() {
                     "history" -> io.github.shoalapps.shoal.ui.UpdateHistoryScreen(onBack = { screen = "settings" })
                     "changes" -> io.github.shoalapps.shoal.ui.ChangesScreen(onBack = { screen = "home" })
                     "accounts" -> io.github.shoalapps.shoal.ui.AccountsScreen(onBack = { screen = "home" })
-                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }, onChanges = { screen = "changes" }) }
+                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }, onChanges = { screen = "changes" }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false }) }
                 }
             }
         }
@@ -73,6 +78,7 @@ class MainActivity : ComponentActivity() {
         // First-run setup comes before anything else.
         if (!Graph.store.setupDone) return
         screenFrom(intent)
+        updateFrom(intent)
         if (intent.action == ACTION_CHECK_UPDATES) {
             screen.value = "home"
             Graph.scope.launch { Graph.check() }
@@ -82,6 +88,13 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_SCREEN, screen.value)
+    }
+
+    private fun updateFrom(intent: Intent) {
+        if (intent.action != ACTION_UPDATE_ALL || !Graph.store.setupDone) return
+        screen.value = "home"
+        updateAsked.value = true
+        io.github.shoalapps.shoal.data.UpdateWorker.clearReady(this)
     }
 
     private fun screenFrom(intent: Intent?) {
@@ -104,6 +117,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_CHECK_UPDATES = "io.github.shoalapps.shoal.CHECK_UPDATES"
+        /** Opens Cuttle Apps and starts every update that's ready. */
+        const val ACTION_UPDATE_ALL = "io.github.shoalapps.shoal.UPDATE_ALL"
         const val EXTRA_PACKAGE = "package"
         private const val STATE_SCREEN = "screen"
     }

@@ -1,14 +1,10 @@
 [
   {
-    "title": "A cuttlefish on the loading bars",
-    "body": "It swims along as an app downloads, and across while Cuttle Apps installs or looks for updates."
+    "title": "Update straight from the notification",
+    "body": "Update notifications now have an Update button that starts everything that's ready. Update all on the home-screen widget does the same, where before it only looked for updates."
   },
   {
-    "title": "New releases are noticed sooner",
-    "body": "Cuttle Apps now looks every hour instead of once a day, and every few minutes while it's open. You're told once about each update, and an update that fails waits a day before it's tried again by itself."
-  },
-  {
-    "title": "See what changed everywhere",
-    "body": "Each update lists its changes right on the home screen and in its notification. The new What's new button shows the latest changes in every Cuttle app, and works offline once loaded."
+    "title": "Downloads carry on where they stopped",
+    "body": "If the connection drops, Cuttle Apps tries again by itself and continues from what it already has, even after it's been closed. Cancelling still clears the download."
   }
 ]
