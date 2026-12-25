@@ -70,6 +70,13 @@ def nodes():
         edges = [int(n) for n in re.findall(r"\d+", node.get("bounds", ""))]
         if words and len(edges) == 4:
             found.append((words, (edges[0] + edges[2]) // 2, (edges[1] + edges[3]) // 2, edges[1], edges[3]))
+    # A slow emulator's own apps can stop answering, which covers the screen. Cuttle Apps doing so still fails the run.
+    stuck = next((n for n in found if n[0].endswith("isn't responding")), None)
+    if stuck and not stuck[0].startswith("Cuttle Apps"):
+        note(f"{stuck[0]}; waiting for it")
+        if button := next((n for n in found if n[0] == "Wait"), None):
+            shell(f"input tap {button[1]} {button[2]}")
+        return []
     return found
 
 
