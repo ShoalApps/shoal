@@ -200,7 +200,7 @@ def keep_cuttle_apps():
 
 
 def scroll_to(text):
-    for _ in range(8):
+    for _ in range(12):
         if found := next((n for n in nodes() if n[0].startswith(text)), None):
             return found
         shell("input swipe 540 1700 540 900 400")

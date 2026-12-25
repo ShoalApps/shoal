@@ -27,4 +27,10 @@ class ReleaseNotesTest {
     @Test fun buildsTheChannelDoesNotOfferYetWaitInTheHistory() {
         assertEquals(listOf(8, 7) to listOf(9, 6), split(6, 8, 9, 8, 7, 6))
     }
+
+    @Test fun aLongListOfMissedBuildsIsCutShort() {
+        val (shown, history) = splitNotes(listOf(9, 8, 7, 6, 5).map { Note(it, null) }, 5, 9, atMost = 2)
+        assertEquals(listOf(9, 8), shown.map { it.build })
+        assertEquals(listOf(7, 6, 5), history.map { it.build })
+    }
 }

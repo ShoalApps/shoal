@@ -62,7 +62,7 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, modifier: Modifier =
             entries == null -> FishBar()
             entries.isEmpty() -> Text("No releases yet")
             else -> {
-                val (shown, older) = splitNotes(entries, installedBuild, latestBuild)
+                val (shown, older) = splitNotes(entries, installedBuild, latestBuild, atMost = 3)
                 shown.forEach { ReleaseNote(it) }
                 if (older.isNotEmpty()) {
                     TextButton(onClick = { history = !history }) {
@@ -77,11 +77,12 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, modifier: Modifier =
 
 /**
  * The notes to show straight away, and those to keep behind the history button. With an update
- * waiting, that's every build it brings; otherwise it's just the newest.
+ * waiting, that's the builds it brings, newest first and no more than [atMost]; otherwise it's just the newest.
  */
-internal fun splitNotes(notes: List<Releases.Note>, installedBuild: Int?, latestBuild: Int?): Pair<List<Releases.Note>, List<Releases.Note>> {
-    val (update, others) = notes.partition { installedBuild != null && it.build > installedBuild && (latestBuild == null || it.build <= latestBuild) }
-    return if (update.isEmpty()) notes.take(1) to notes.drop(1) else update to others
+internal fun splitNotes(notes: List<Releases.Note>, installedBuild: Int?, latestBuild: Int?, atMost: Int = Int.MAX_VALUE): Pair<List<Releases.Note>, List<Releases.Note>> {
+    val update = notes.filter { installedBuild != null && it.build > installedBuild && (latestBuild == null || it.build <= latestBuild) }
+    val shown = update.ifEmpty { notes }.take(if (update.isEmpty()) 1 else atMost)
+    return shown to notes - shown.toSet()
 }
 
 @Composable
