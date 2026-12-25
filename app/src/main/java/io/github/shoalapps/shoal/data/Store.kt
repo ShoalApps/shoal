@@ -58,6 +58,26 @@ class Store(context: Context) {
         get() = prefs.getBoolean("setupDone", false)
         set(value) = prefs.edit().putBoolean("setupDone", value).apply()
 
+    /** The updates the background check has already told you about, as "package:build". */
+    var announced: Set<String>
+        get() = prefs.getStringSet("announced", emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet("announced", value).apply()
+
+    /** The update the background check last tried to install for an app, as its build and when. */
+    fun backgroundTry(packageName: String): Pair<Int, Long>? =
+        prefs.getInt("tried-build-$packageName", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("tried-time-$packageName", 0) }
+    fun setBackgroundTry(packageName: String, build: Int, time: Long) =
+        prefs.edit().putInt("tried-build-$packageName", build).putLong("tried-time-$packageName", time).apply()
+
+    /** When the newest change you've seen on What's new was published. */
+    private val _changesSeen = MutableStateFlow(prefs.getLong("changesSeen", 0))
+    val changesSeen: StateFlow<Long> = _changesSeen
+    fun sawChanges(published: Long) {
+        if (published <= _changesSeen.value) return
+        _changesSeen.value = published
+        prefs.edit().putLong("changesSeen", published).apply()
+    }
+
     var lastCheck: Long
         get() = prefs.getLong("lastCheck", 0)
         set(value) = prefs.edit().putLong("lastCheck", value).apply()

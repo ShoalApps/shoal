@@ -112,7 +112,7 @@ fun SetupScreen(onDone: () -> Unit) {
                 Step("Install and update apps", "Lets Cuttle Apps install the apps and their updates. Without this, it can't update anything.", context.packageManager.canRequestPackageInstalls(), "Allow") {
                     open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri), Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
                 }
-                Step("Stop battery optimisation", "Android can otherwise put off Cuttle Apps' daily update check, sometimes for days.", battery(context, context.packageName), "Allow") {
+                Step("Stop battery optimisation", "Android can otherwise put off Cuttle Apps' update checks, sometimes for days.", battery(context, context.packageName), "Allow") {
                     open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
                 Step("Notifications", "Tells you when updates are ready, or when one needs a tap.", notificationsAllowed(context), "Allow") {
@@ -121,7 +121,7 @@ fun SetupScreen(onDone: () -> Unit) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Updates in the background", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Choice("Update automatically", "Check once a day and download anything new", settings.autoUpdate) { v -> Graph.store.updateSettings { it.copy(autoUpdate = v) }; io.github.shoalapps.shoal.data.UpdateWorker.schedule(context) }
+                        Choice("Update automatically", "Check every hour and download anything new", settings.autoUpdate) { v -> Graph.store.updateSettings { it.copy(autoUpdate = v) }; io.github.shoalapps.shoal.data.UpdateWorker.schedule(context) }
                         Choice("Wi-Fi only", "Turn off to allow updates on mobile data too", settings.wifiOnly) { v -> Graph.store.updateSettings { it.copy(wifiOnly = v) }; io.github.shoalapps.shoal.data.UpdateWorker.schedule(context) }
                         Text("Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.", style = MaterialTheme.typography.bodySmall)
                     }

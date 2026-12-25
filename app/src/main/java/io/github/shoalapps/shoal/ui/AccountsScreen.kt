@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import io.github.shoalapps.common.ui.LocalisedIcon as Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -288,7 +287,7 @@ private fun WebSignIn(s: Accounts.Service, onDone: (Boolean) -> Unit) {
                 onRelease = { it.stopLoading(); it.destroy() },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+            if (loading) FishBar(Modifier.align(Alignment.TopCenter), behind = MaterialTheme.colorScheme.surface)
         }
     }
 }
@@ -319,7 +318,7 @@ private fun ChannelPicker(currentPageId: String?, onDone: () -> Unit) {
                         Button(onClick = { attempt++ }) { Text("Try again") }
                     }
                 }
-                list == null -> item { LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
+                list == null -> item { FishBar() }
                 list.isEmpty() -> item { Text("No channels found; the main one will be used.") }
                 else -> items(list) { c ->
                     Surface(

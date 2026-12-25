@@ -111,7 +111,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
                 row { sh -> Link("Set up Cuttle Apps", "Battery, background updates and permissions", sh) { onSetup() } }
                 row { sh -> Link("Update history", "Installs, updates and failures", sh) { onHistory() } }
                 row { sh ->
-                    Toggle("Update automatically", "Check once a day; install silently with Shevery (or Shizuku) or root, otherwise notify", s.autoUpdate, sh) { v ->
+                    Toggle("Update automatically", "Check every hour; install silently with Shevery (or Shizuku) or root, otherwise notify", s.autoUpdate, sh) { v ->
                         store.updateSettings { it.copy(autoUpdate = v) }
                     }
                 }

@@ -15,14 +15,18 @@ internal object NotesMarkdown {
     private val heading = Regex("""#{1,6}\s+(.+)""")
     private val bullet = Regex("""[*+•\-]\s+(.+)""")
 
-    /** The first change in some notes, as one line: its bold title if it has one, or all of it. */
-    fun headline(markdown: String): String? {
+    /** The changes in some notes, one line each: a bullet's bold title if it has one, or all of it. Upkeep nobody would notice is left out. */
+    fun titles(markdown: String): List<String> {
         val blocks = parse(markdown)
-        val first = blocks.firstOrNull { it.kind == NoteBlock.Kind.BULLET } ?: blocks.firstOrNull { it.kind == NoteBlock.Kind.PARAGRAPH } ?: blocks.firstOrNull()
-        val spans = first?.spans.orEmpty().dropWhile { it.text.isBlank() }
-        val title = spans.takeWhile { it.bold }.ifEmpty { spans }.joinToString("") { it.text }
-        return title.trim().removeSuffix(":").trim().ifEmpty { null }
+        val changes = listOf(NoteBlock.Kind.BULLET, NoteBlock.Kind.PARAGRAPH, NoteBlock.Kind.HEADING)
+            .map { kind -> blocks.filter { it.kind == kind } }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        return changes.map { block ->
+            val spans = block.spans.dropWhile { it.text.isBlank() }
+            spans.takeWhile { it.bold }.ifEmpty { spans }.joinToString("") { it.text }.trim().removeSuffix(":").trim()
+        }.filter { it.isNotEmpty() && !upkeep.containsMatchIn(it) }
     }
+
+    private val upkeep = Regex("""^(Follow shoal-common |Bump |Merge |This build uses the same source)""")
 
     fun parse(markdown: String): List<NoteBlock> {
         val blocks = mutableListOf<NoteBlock>()

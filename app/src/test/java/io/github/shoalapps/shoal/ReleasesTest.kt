@@ -32,12 +32,10 @@ class ReleasesTest {
         assertEquals("$install\n\nFix a crash", Releases.releaseMessage("$install\n\nFix a crash"))
     }
 
-    @Test fun onlyNightlyDescribesPreReleases() {
-        assertEquals(7, Releases.notedBuild("build-7", draft = false, prerelease = false, includePrereleases = false))
-        assertNull(Releases.notedBuild("build-7", draft = false, prerelease = true, includePrereleases = false))
-        assertEquals(7, Releases.notedBuild("build-7", draft = false, prerelease = true, includePrereleases = true))
-        assertNull(Releases.notedBuild("build-7", draft = true, prerelease = false, includePrereleases = true))
-        assertNull(Releases.notedBuild("desktop-latest", draft = false, prerelease = false, includePrereleases = true))
+    @Test fun onlyPublishedBuildsHaveNotes() {
+        assertEquals(7, Releases.notedBuild("build-7", draft = false))
+        assertNull(Releases.notedBuild("build-7", draft = true))
+        assertNull(Releases.notedBuild("desktop-latest", draft = false))
     }
 
     private fun github(vararg routes: Pair<String, String>) = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->

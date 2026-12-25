@@ -4,7 +4,7 @@ Cuttle Apps, formerly Shoal, installs and updates the [Cuttle](https://shoalapps
 their GitHub releases, and keeps itself up to date too.
 
 - **One place for every app**: what's installed, what's new, install, update, open or uninstall.
-- **Silent updates with Shizuku or root**: once a day it checks for new versions and installs them in
+- **Silent updates with Shizuku or root**: once an hour it checks for new versions and installs them in
   the background. Without either, Android asks before each install, except that on Android 12 and
   later, apps it installed can update without asking.
 - **Only the Cuttle apps**: every download is checked for the right package name and the Cuttle Apps
