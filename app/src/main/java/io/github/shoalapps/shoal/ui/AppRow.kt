@@ -90,6 +90,7 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
     var open by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val size = Graph.downloadSize(app)?.takeIf { !busy }?.let { Formatter.formatShortFileSize(context, it) }
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -113,9 +114,10 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, Modifier.padding(start = 2.dp).size(18.dp), tint = quiet)
                     }
                     when {
-                        state.updateAvailable -> Text(AppLanguage.text("Build") + " ${state.installed} → ${state.latest?.build}", localise = false, style = MaterialTheme.typography.bodySmall, color = quiet)
+                        state.updateAvailable -> Text(AppLanguage.text("Build") + " ${state.installed} → ${state.latest?.build}" + (size?.let { " · $it" } ?: ""), localise = false, style = MaterialTheme.typography.bodySmall, color = quiet)
                         else -> Text(app.description, style = MaterialTheme.typography.bodySmall, color = quiet)
                     }
+                    if (state.installed == null) size?.let { Text(it, localise = false, style = MaterialTheme.typography.bodySmall, color = quiet) }
                     if (!state.updateAvailable && state.installed != null) latestChange(app, state.installed)?.let {
                         Text("New: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }

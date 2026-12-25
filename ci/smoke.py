@@ -73,8 +73,9 @@ def nodes():
     # A slow emulator's own apps can stop answering, which covers the screen. Cuttle Apps doing so still fails the run.
     stuck = next((n for n in found if n[0].endswith("isn't responding")), None)
     if stuck and not stuck[0].startswith("Cuttle Apps"):
-        note(f"{stuck[0]}; waiting for it")
-        if button := next((n for n in found if n[0] == "Wait"), None):
+        note(f"{stuck[0]}; closing it")
+        # Waiting only brings the message back, so it's closed; the launcher starts again by itself.
+        if button := next((n for n in found if n[0] == "Close app"), None):
             shell(f"input tap {button[1]} {button[2]}")
         return []
     return found
@@ -124,6 +125,9 @@ def crashes():
     if PKG in lines:
         note(lines)
         fail("Cuttle Apps crashed")
+    # Android's own message about this is turned off in main().
+    if f"ANR in {PKG}" in shell("logcat -d ActivityManager:E '*:S'"):
+        fail("Cuttle Apps stopped responding")
 
 
 def open_app(*extra):
@@ -177,8 +181,16 @@ def finish_install(label, before):
 
 def keep_cuttle_apps():
     """Keeps Cuttle Apps on the build being tried, or updating everything would replace it with the last release."""
-    tap(max((n for n in nodes() if n[0] == "Cuttle Apps"), key=lambda n: n[2]))
-    button = wait("a version to keep", lambda: find("Keep this version") or find("Allow updates"))
+    def opened():
+        seen = nodes()
+        if button := find("Keep this version", seen=seen) or find("Allow updates", seen=seen):
+            return button
+        # The rows move as each app's changes load, so a tap can miss.
+        rows = [n for n in seen if n[0] == "Cuttle Apps"]
+        if len(rows) > 1 and not find("Source code", seen=seen):
+            tap(max(rows, key=lambda n: n[2]))
+        return None
+    button = wait("a version to keep", opened)
     if button[0] == "Keep this version":
         tap(button)
 
@@ -205,6 +217,8 @@ def on_widget(text):
 
 
 def main():
+    # A slow emulator's launcher freezes now and then, and Android's message about it covers everything.
+    shell("settings put global hide_error_dialogs 1")
     if Path("apks/debug-tests.apk").exists():
         install("apks/debug.apk")
         install("apks/debug-tests.apk", "-t")

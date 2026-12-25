@@ -180,6 +180,19 @@ object Releases {
         return (small + release.apkUrl + listOfNotNull(release.app.newAsset?.let { "$folder/$it" })).distinct()
     }
 
+    /** How big a release's download is for this phone, or null if that can't be told. Asks for its first byte only. */
+    suspend fun size(http: OkHttpClient, release: Release, abi: String? = Build.SUPPORTED_ABIS?.firstOrNull()): Long? = withContext(Dispatchers.IO) {
+        for (url in downloadUrls(release, abi)) {
+            http.newCall(Request.Builder().url(url).header("Range", "bytes=0-0").build()).execute().use { answer ->
+                if (answer.code != 404) {
+                    val total = if (answer.code == 206) answer.header("Content-Range")?.substringAfterLast('/') else answer.header("Content-Length").takeIf { answer.isSuccessful }
+                    return@withContext total?.toLongOrNull()?.takeIf { it > 0 }
+                }
+            }
+        }
+        null
+    }
+
     /**
      * Downloads a release's APK into the cache, reporting progress from 0 to 1. If the connection
      * drops it tries again by itself, and what has arrived is kept for the next try to carry on from.
