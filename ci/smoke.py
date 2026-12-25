@@ -5,6 +5,8 @@ updates an older CuttleNotes with it, then installs CuttleNotes from nothing. An
 
 apks/CuttleApps.apk is what's tried. If older/CuttleApps.apk is there, that's installed first and
 then updated. If apks/debug-tests.apk is there, the instrumented tests run as well.
+
+With "downloads" after it, only leaving and cancelling a download is tried, for other Android versions.
 """
 import re
 import subprocess
@@ -473,5 +475,34 @@ def main():
     note("Everything worked")
 
 
+def downloads():
+    """Leaves a download, looks at its notification, and cancels it there."""
+    install("apks/CuttleApps.apk")
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    open_app()
+    get_home()
+    tap(wait("CuttleTube to be offered", lambda: find("Install", near="CuttleTube")))
+    # The emulator is sometimes on its mobile connection, which Cuttle Apps asks about first.
+    if button := find("Download"):
+        tap(button)
+    shell("input keyevent HOME")
+    time.sleep(1)
+    shot("away")
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot("progress")
+    note("\n".join(line for line in shell(f"dumpsys notification --noredact | grep 'flags=.*' | grep {PKG}").splitlines()[:5]))
+    cancel = wait("the Cancel button", lambda: find("Cancel"), 30)
+    tap(cancel)
+    wait("the download's service to stop", lambda: "DownloadService" not in shell(f"dumpsys activity services {PKG}"), 20)
+    shell("cmd statusbar collapse")
+    open_app()
+    wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube"))
+    shot("cancelled")
+    crashes()
+    note("Everything worked")
+
+
 if __name__ == "__main__":
-    main()
+    downloads() if sys.argv[1:] == ["downloads"] else main()

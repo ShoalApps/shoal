@@ -1,6 +1,6 @@
 [
   {
-    "title": "Leave while it downloads",
-    "body": "Downloads carry on when you go to another app or turn the screen off. A notification shows how far each one is, with a Cancel button, and another tells you when it's ready to install."
+    "title": "The cuttlefish swims in your notifications",
+    "body": "On Android 16, a download's notification has the cuttlefish swimming along its bar, and Android can keep the percentage in view at the top of the screen."
   }
 ]
