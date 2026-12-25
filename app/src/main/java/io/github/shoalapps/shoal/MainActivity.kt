@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import io.github.shoalapps.shoal.ui.HomeScreen
 import io.github.shoalapps.shoal.ui.ManagerTheme
@@ -52,12 +53,14 @@ class MainActivity : ComponentActivity() {
                     if (screen == "setup") Graph.store.setupDone = true
                     screen = if (screen == "history") "settings" else "home"
                 }
+                // Coming back to the list finds it where it was left.
+                val kept = rememberSaveableStateHolder()
                 when (screen) {
                     "setup" -> io.github.shoalapps.shoal.ui.SetupScreen(onDone = { Graph.store.setupDone = true; screen = "home" })
                     "settings" -> SettingsScreen(onBack = { screen = "home" }, onSetup = { screen = "setup" }, onHistory = { screen = "history" })
                     "history" -> io.github.shoalapps.shoal.ui.UpdateHistoryScreen(onBack = { screen = "settings" })
                     "accounts" -> io.github.shoalapps.shoal.ui.AccountsScreen(onBack = { screen = "home" })
-                    else -> HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" })
+                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }) }
                 }
             }
         }

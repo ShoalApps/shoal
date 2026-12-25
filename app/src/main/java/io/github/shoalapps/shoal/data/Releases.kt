@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import io.github.shoalapps.shoal.ui.NotesMarkdown
 import java.io.File
 import java.security.MessageDigest
 
@@ -133,6 +134,22 @@ object Releases {
         }
     }
 
+    /**
+     * What a release changed, in one line, or null if its notes don't say. Asked for once per build:
+     * GitHub only answers so many of these an hour.
+     */
+    suspend fun headline(http: OkHttpClient, release: Release): String? = withContext(Dispatchers.IO) {
+        val key = "headline-${release.app.packageName}"
+        saved.getString(key, null)?.let { if (it.substringBefore('\n') == "${release.build}") return@withContext it.substringAfter('\n').ifEmpty { null } }
+        val request = Request.Builder().url("https://api.github.com/repos/${repoOf(release.app)}/releases/tags/build-${release.build}").build()
+        val line = http.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "Couldn't load release notes" }
+            releaseMessage(org.json.JSONObject(response.body?.string() ?: error("Missing release notes")).optString("body", ""))?.let(NotesMarkdown::headline)
+        }
+        saved.edit().putString(key, "${release.build}\n${line.orEmpty()}").apply()
+        line
+    }
+
     /** The build a release's notes describe, or null if the release shouldn't be listed. */
     internal fun notedBuild(tag: String, draft: Boolean, prerelease: Boolean, includePrereleases: Boolean): Int? =
         tag.takeIf { it.matches(Regex("build-[0-9]+")) && !draft && (includePrereleases || !prerelease) }?.let(::buildOf)
@@ -167,9 +184,21 @@ object Releases {
         }
     }
 
+    /**
+     * Where a release's APK may be, best first: the small one for this phone's processor, named like
+     * CuttleTube-arm64-v8a.apk, then the one for every phone. Not every app or release has the small
+     * ones, and releases from before the rename only have the old name.
+     */
+    internal fun downloadUrls(release: Release, abi: String?): List<String> {
+        val folder = release.apkUrl.substringBeforeLast('/')
+        val small = if (abi.isNullOrEmpty()) emptyList() else listOfNotNull(release.app.newAsset, release.app.asset).map { "$folder/${it.removeSuffix(".apk")}-$abi.apk" }
+        return (small + release.apkUrl + listOfNotNull(release.app.newAsset?.let { "$folder/$it" })).distinct()
+    }
+
     /** Downloads a release's APK into the cache, reporting progress from 0 to 1. */
     suspend fun download(http: OkHttpClient, release: Release, dir: File,
         allowDownload: () -> Boolean = NetworkPolicy::downloadsAllowed,
+        abi: String? = Build.SUPPORTED_ABIS?.firstOrNull(),
         verified: (File) -> Boolean = { verify(io.github.shoalapps.shoal.Graph.app, it, release.app) == null },
         onCall: (okhttp3.Call) -> Unit = {},
         onProgress: (Progress) -> Unit): File = withContext(Dispatchers.IO) {
@@ -179,11 +208,12 @@ object Releases {
         val partial = File.createTempFile("${release.app.packageName}-${release.build}-", ".part", dir)
         try {
             fun get(url: String) = http.newCall(Request.Builder().url(url).build()).also(onCall).execute()
-            var answer = get(release.apkUrl)
-            val renamed = release.app.newAsset?.let { release.apkUrl.substringBeforeLast('/') + "/" + it }
-            if (answer.code == 404 && renamed != null && renamed != release.apkUrl) {
+            val candidates = downloadUrls(release, abi)
+            var answer = get(candidates.first())
+            for (next in candidates.drop(1)) {
+                if (answer.code != 404) break
                 answer.close()
-                answer = get(renamed)
+                answer = get(next)
             }
             answer.use { resp ->
                 check(resp.isSuccessful) { "Download failed (${resp.code})" }

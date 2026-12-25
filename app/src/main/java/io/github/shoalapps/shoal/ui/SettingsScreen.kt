@@ -37,10 +37,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.shoalapps.shoal.Graph
+import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.UpdateWorker
 import androidx.compose.material.icons.rounded.Favorite
@@ -63,6 +67,8 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
     val store = Graph.store
     val s by store.settings.collectAsState()
     val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+    var methodKey by remember { mutableIntStateOf(0) }
+    val shizuku = remember(Graph.methodVersion, methodKey) { Installer.shizukuState(context) }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
@@ -82,9 +88,14 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
                     Choices(
                         "Install with",
                         "Automatic uses Shevery or Shizuku if running, then root if you've allowed it, otherwise Android's installer.",
-                        listOf("Automatic", "Android", "Shevery", "Root"),
+                        listOf("Auto", "Android", "Shevery", "Root"),
                         keys.indexOf(s.installMethod).coerceAtLeast(0), sh,
                     ) { i -> store.updateSettings { it.copy(installMethod = keys[i]) } }
+                }
+            }
+            item(key = "method") {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                    MethodCard(s.installMethod, shizuku, methodKey + Graph.methodVersion) { methodKey++ }
                 }
             }
             group("Release channel") {

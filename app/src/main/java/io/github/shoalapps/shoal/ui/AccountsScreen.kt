@@ -234,7 +234,7 @@ private fun openInApp(context: android.content.Context, s: Accounts.Service): Bo
 private fun ServiceCard(title: String, body: String, signedIn: Boolean, onSignIn: () -> Unit, onSignOut: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (signedIn) Icon(Icons.Rounded.CheckCircle, null, Modifier.padding(start = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)

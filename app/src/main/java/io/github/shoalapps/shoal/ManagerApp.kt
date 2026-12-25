@@ -72,9 +72,14 @@ data class AppState(
     val download: Releases.Progress? = null,
     val message: String? = null,
     val messageKind: MessageKind = MessageKind.CHECK,
+    /** What [latest] changed, in one line, once that's known. */
+    val headline: Headline? = null,
 ) {
+    data class Headline(val build: Int, val text: String)
+
+
     /** What a message is about, which decides what "Try again" does. */
-    enum class MessageKind { INFO, CHECK, INSTALL }
+    enum class MessageKind { INFO, CHECK, INSTALL, PERMISSION }
 
     val updateAvailable get() = installed != null && latest != null && latest.build > installed
 }
@@ -172,11 +177,26 @@ object Graph {
                 store.lastCheck = now()
                 lastCheck = store.lastCheck
             }
+            describeUpdates()
             if (answered) freshUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60_000L
             refreshUpdateCount()
             answered
         } finally {
             checking = false
+        }
+    }
+
+    /** Finds a line about each waiting update. Without one, the row shows build numbers instead. */
+    private fun describeUpdates() {
+        for (a in Catalog.apps) {
+            val release = state(a).takeIf { it.updateAvailable }?.latest ?: continue
+            if (state(a).headline?.build == release.build) continue
+            scope.launch {
+                val line = try { Releases.headline(http, release) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                if (line != null) set(a) { it.copy(headline = AppState.Headline(release.build, line)) }
+            }
         }
     }
 
@@ -323,6 +343,9 @@ object Graph {
         visibleSince = ++visits
         methodChanged()
         refreshInstalled()
+        if (app.packageManager.canRequestPackageInstalls()) {
+            for (a in Catalog.apps) set(a) { if (it.messageKind == AppState.MessageKind.PERMISSION) it.copy(message = null, messageKind = AppState.MessageKind.CHECK) else it }
+        }
         if (waiting.isEmpty()) return
         val visit = visits
         scope.launch {
@@ -335,7 +358,11 @@ object Graph {
                 waiting.remove(pkg)
                 if (state(app).progress != null) {
                     recordFailure(app, "The install didn't finish")
-                    set(app) { it.copy(progress = null, message = "The install didn't finish", messageKind = AppState.MessageKind.INSTALL) }
+                    set(app) {
+                        // Without this permission, Android's settings came up instead of its question.
+                        if (this@Graph.app.packageManager.canRequestPackageInstalls()) it.copy(progress = null, message = "The install didn't finish", messageKind = AppState.MessageKind.INSTALL)
+                        else it.copy(progress = null, message = "Android needs you to let Cuttle Apps install apps first", messageKind = AppState.MessageKind.PERMISSION)
+                    }
                 }
             }
         }

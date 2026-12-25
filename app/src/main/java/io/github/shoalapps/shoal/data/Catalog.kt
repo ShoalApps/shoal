@@ -16,7 +16,7 @@ data class ShoalApp(
 
 object Catalog {
     val video = ShoalApp("CuttleTube", "io.github.shoalapps.swordfish", "ShoalApps/angelfish", "Angelfish.apk", "Watch YouTube videos with SponsorBlock, DeArrow and a TV mode", "CuttleTube.apk", "Angelfish")
-    val social = ShoalApp("CuttleFeed", "io.github.shoalapps.blobfish", "ShoalApps/butterflyfish", "Butterflyfish.apk", "Bluesky (and X) laid out like Bluesky, with rich formatting", "CuttleFeed.apk", "Butterflyfish")
+    val social = ShoalApp("CuttleFeed", "io.github.shoalapps.blobfish", "ShoalApps/butterflyfish", "Butterflyfish.apk", "Bluesky, X, Lemmy and RSS feeds, laid out like Bluesky", "CuttleFeed.apk", "Butterflyfish")
     val clips = ShoalApp("Clownfish", "io.github.shoalapps.clownfish", "ShoalApps/clownfish", "Clownfish.apk", "Shorts, TikTok and Reels in one place")
     val music = ShoalApp("Pufferfish", "io.github.shoalapps.pufferfish", "ShoalApps/pufferfish", "Pufferfish.apk", "YouTube Music laid out like Spotify, with offline downloads and lyrics")
     val reddit = ShoalApp("Anglerfish", "io.github.shoalapps.anglerfish", "ShoalApps/anglerfish", "Anglerfish.apk", "Reddit as an app: Material tabs, without the get-the-app nags")

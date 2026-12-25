@@ -48,17 +48,42 @@ jobs:
           SHOAL_KEY_ALIAS: ${{ secrets.SHOAL_KEY_ALIAS }}
         run: ./gradlew assembleRelease testDebugUnitTest --stacktrace
 
-      - name: Publish release
-        # Shoal.apk is the same file, for installed copies and links from before the rename.
+      - name: Collect the APK and its notes
         run: |
-          cp app/build/outputs/apk/release/app-release.apk CuttleApps.apk
-          cp CuttleApps.apk Shoal.apk
+          mkdir release
+          cp app/build/outputs/apk/release/app-release.apk release/CuttleApps.apk
+          cp "$RUNNER_TEMP/release-notes.md" release/
+          ls -l release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+
+  # The very file that's about to be published, installed over the last release and used.
+  run:
+    needs: build
+    uses: ./.github/workflows/emulator.yml
+    permissions:
+      contents: write
+    with:
+      artifact: release
+      over-last-release: true
+
+  publish:
+    needs: run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      # Shoal.apk is the same file, for installed copies and links from before the rename.
+      - run: cp CuttleApps.apk Shoal.apk
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           name: Cuttle Apps build ${{ github.run_number }}
-          body_path: ${{ runner.temp }}/release-notes.md
+          body_path: release-notes.md
           files: |
             CuttleApps.apk
             Shoal.apk

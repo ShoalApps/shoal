@@ -91,11 +91,36 @@ class DownloadTest {
         val http = client(false).newBuilder().apply { interceptors().add(0) { chain ->
             asked += chain.request().url.toString()
             val answer = chain.proceed(chain.request())
-            if (asked.size == 1) answer.newBuilder().code(404).build() else answer
+            if (!asked.last().endsWith("/CuttleTube.apk")) answer.newBuilder().code(404).build() else answer
         } }.build()
         val old = release.copy(apkUrl = "https://example.invalid/build-5/Angelfish.apk")
-        assertEquals("new apk", Releases.download(http, old, dir.root, allowDownload = { true }, verified = { false }) { }.readText())
-        assertEquals(listOf("https://example.invalid/build-5/Angelfish.apk", "https://example.invalid/build-5/CuttleTube.apk"), asked)
+        assertEquals("new apk", Releases.download(http, old, dir.root, allowDownload = { true }, abi = "arm64-v8a", verified = { false }) { }.readText())
+        assertEquals(Releases.downloadUrls(old, "arm64-v8a"), asked)
+    }
+
+    @Test fun theSmallDownloadForThisProcessorComesFirst() {
+        val folder = "https://example.invalid/build-5"
+        val old = release.copy(apkUrl = "$folder/Angelfish.apk")
+        assertEquals(
+            listOf("$folder/CuttleTube-arm64-v8a.apk", "$folder/Angelfish-arm64-v8a.apk", "$folder/Angelfish.apk", "$folder/CuttleTube.apk"),
+            Releases.downloadUrls(old, "arm64-v8a"),
+        )
+        assertEquals(listOf("$folder/Angelfish.apk", "$folder/CuttleTube.apk"), Releases.downloadUrls(old, null))
+        // A release found by Beta or Stable may already be under the new name.
+        assertEquals(listOf("$folder/CuttleTube.apk"), Releases.downloadUrls(old.copy(apkUrl = "$folder/CuttleTube.apk"), ""))
+    }
+
+    @Test fun onlyAMissingFileMovesOnToTheNextName() = runBlocking {
+        val asked = mutableListOf<String>()
+        val http = client(false).newBuilder().apply { interceptors().add(0) { chain ->
+            asked += chain.request().url.toString()
+            chain.proceed(chain.request()).newBuilder().code(503).build()
+        } }.build()
+        try {
+            Releases.download(http, release, dir.root, allowDownload = { true }, abi = "x86_64", verified = { false }) { }
+            fail("Expected the download to fail")
+        } catch (_: IllegalStateException) { }
+        assertEquals(1, asked.size)
     }
 
     @Test fun cleaningUpKeepsWhatIsStillNeeded() {

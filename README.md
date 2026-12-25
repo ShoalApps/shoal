@@ -45,8 +45,17 @@ Cuttle Apps is free, open source and has no ads. If you'd like to help it keep g
 
 ## Release notes
 
-Open **What's new** from an app card in Cuttle Apps to read its GitHub release notes in place. Cuttle Apps shows the newest stable APK build first, with older entries from the recent releases behind **Show more history**. Before a release, put user-facing changes in `app/src/main/assets/whats-new.json`; `ci/release_notes.py` writes them to the GitHub release, or lists the commit titles if that file hasn't changed. Empty notes and standard install text display **Minor bug fixes**.
+Tap an app in Cuttle Apps and open **What's new** to read its GitHub release notes in place. Cuttle Apps shows the newest stable APK build first, with older entries from the recent releases behind **Show more history**. Before a release, put user-facing changes in `app/src/main/assets/whats-new.json`; `ci/release_notes.py` writes them to the GitHub release, or lists the commit titles if that file hasn't changed. Empty notes and standard install text display **Minor bug fixes**.
 
 ## App language
 
 The apps follow Android's system language by default, with an App language picker in Settings and right-to-left layout support. Translations are bundled and work offline. Coverage varies: many phrases are automatically translated, community catalogues may be partial, and missing strings fall back to British English. See `tools/README.md` and `app/src/main/assets/i18n/coverage.json` for maintenance and actual coverage.
+
+## How a release is made
+
+The release build leaves out unused code (R8), so it's run before anyone gets it: `ci/smoke.py` installs that
+same APK over the last release on an emulator, updates and installs CuttleNotes with it, and opens each screen.
+Only then is it published. Pull requests get the same run; screenshots of the latest one are on the `ci-shots` branch.
+
+An app's release can carry smaller APKs for one processor each, named after its main one, such as
+`CuttleTube-arm64-v8a.apk`. Cuttle Apps downloads the one for the phone's processor, or else the full APK.
