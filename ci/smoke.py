@@ -244,8 +244,8 @@ def main():
     get_home()
     shot("home_dark")
     listed = shell(f"dumpsys jobscheduler {PKG}")
-    # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:#u0a213/3: …".
-    jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:@?([\w.]+)[:@])?#u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
+    # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
+    jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
     note(f"Scheduled jobs: {jobs}")
     if not jobs:
         note("\n".join(line for line in listed.splitlines() if "JOB" in line))
