@@ -231,7 +231,8 @@ def main():
     wait("the row to open", lambda: find("Uninstall"))
     # The highest one is the button along the top, for every app's changes.
     tap(max((n for n in nodes() if n[0] == "What's new"), key=lambda n: n[2]))
-    wait("CuttleNotes' notes", lambda: find("Close"))
+    # Now it's also the notes' own heading.
+    wait("CuttleNotes' notes", lambda: sum(n[0] == "What's new" for n in nodes()) > 2)
     shot("row_open")
 
     adb("uninstall", NOTES)
