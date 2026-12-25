@@ -483,23 +483,30 @@ def downloads():
     open_app()
     get_home()
     offered = wait("CuttleTube to be offered", lambda: find("Install", near="CuttleTube"))
-    # Slow enough to still be going when the notification is looked at. Only mobile data can be held back.
+    # Only mobile data can be held back.
     shell("svc wifi disable")
-    note("Slower network: " + adb("emu", "network", "speed", "8000").strip())
     time.sleep(5)
     tap(offered)
-    if button := find("Download"):
-        tap(button)
+
+    def under_way():
+        seen = nodes()
+        if button := find("Download", seen=seen):
+            tap(button)
+        return any((match := re.match(r"Downloading (\d+)%", n[0])) and int(match.group(1)) >= 15 for n in seen)
+    wait("part of CuttleTube", under_way, 120)
+    # As good as stopped, so there's time to look at the notification.
+    note("Slower network: " + adb("emu", "network", "speed", "8000").strip())
     shell("input keyevent HOME")
-    time.sleep(1)
-    shot("away")
+    shell("cmd notification cancel_all")
     time.sleep(4)
+    shot("away")
     shell("cmd statusbar expand-notifications")
     time.sleep(6)
+    if button := find("Expand", near="CuttleTube"):
+        tap(button)
     shot("progress")
     note("\n".join(line for line in shell(f"dumpsys notification --noredact | grep 'flags=.*' | grep {PKG}").splitlines()[:5]))
-    cancel = wait("the Cancel button", lambda: find("Cancel"), 30)
-    tap(cancel)
+    tap(wait("the Cancel button", lambda: find("Cancel"), 30))
     wait("the download's service to stop", lambda: "DownloadService" not in shell(f"dumpsys activity services {PKG}"), 20)
     shell("cmd statusbar collapse")
     adb("emu", "network", "speed", "full")
