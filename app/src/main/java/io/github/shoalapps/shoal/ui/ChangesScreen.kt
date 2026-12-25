@@ -54,7 +54,7 @@ import kotlinx.coroutines.CancellationException
 
 /** What changed lately in every Cuttle app, newest first. */
 @Composable
-fun ChangesScreen(onBack: () -> Unit) {
+fun ChangesScreen(onBack: () -> Unit, onApp: (ShoalApp) -> Unit) {
     var only by rememberSaveable { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
@@ -100,7 +100,7 @@ fun ChangesScreen(onBack: () -> Unit) {
                 }
             }
             items(entries.filter { only == null || it.first.packageName == only }, key = { (app, note) -> "${app.packageName}-${note.build}" }) { (app, note) ->
-                Change(app, note, isNew = seenBefore > 0 && note.published > seenBefore)
+                Change(app, note, isNew = seenBefore > 0 && note.published > seenBefore, onApp = { onApp(app) })
             }
         }
     }
@@ -108,7 +108,7 @@ fun ChangesScreen(onBack: () -> Unit) {
 
 /** One build: its changes in a line each, and in full once tapped. */
 @Composable
-private fun Change(app: ShoalApp, note: Releases.Note, isNew: Boolean) {
+private fun Change(app: ShoalApp, note: Releases.Note, isNew: Boolean, onApp: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val state = Graph.states[app.packageName]
     val held by Graph.store.heldPackages.collectAsState()
@@ -136,8 +136,10 @@ private fun Change(app: ShoalApp, note: Releases.Note, isNew: Boolean) {
                 tag?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             }
             val message = note.message.orEmpty()
-            if (open) remember(message) { NotesMarkdown.parse(message) }.forEach { NoteBlockText(it) }
-            else ChangeList(remember(message) { NotesMarkdown.titles(message) })
+            if (open) {
+                remember(message) { NotesMarkdown.parse(message) }.forEach { NoteBlockText(it) }
+                TextButton(onClick = onApp) { Text("See this app") }
+            } else ChangeList(remember(message) { NotesMarkdown.titles(message) })
         }
     }
 }

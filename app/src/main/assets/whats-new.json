@@ -1,6 +1,10 @@
 [
   {
-    "title": "A page for every app",
-    "body": "Tap an app to see pictures of it, what's new, its size and version, and everything you can do with it in one place. Pictures open full screen and work offline."
+    "title": "Smooth from screen to screen",
+    "body": "An app's icon glides from the list onto its page, and swiping back shows the screen underneath as you go. Every screen is where you left it."
+  },
+  {
+    "title": "From What's new to the app",
+    "body": "Open a change in What's new and tap See this app to go straight to its page."
   }
 ]

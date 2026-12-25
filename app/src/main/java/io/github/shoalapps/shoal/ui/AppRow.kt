@@ -94,10 +94,10 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Image(icon.toBitmap(144, 144).asImageBitmap(), null, Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)))
+                    Image(icon.toBitmap(144, 144).asImageBitmap(), null, Modifier.flyingIcon(app).size(52.dp).clip(RoundedCornerShape(16.dp)))
                 } else {
                     // Each app's cuttlefish, in its own colours.
-                    BubblingIcon(app)
+                    BubblingIcon(app, modifier = Modifier.flyingIcon(app))
                 }
                 Column(Modifier.padding(horizontal = 14.dp).weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,7 +207,7 @@ private fun cuttleIcon(app: ShoalApp): Pair<Int, Int> = when (app) {
  * bubbles rising out of it. Nothing happens if animations are off.
  */
 @Composable
-internal fun BubblingIcon(app: ShoalApp, side: Dp = 52.dp) {
+internal fun BubblingIcon(app: ShoalApp, side: Dp = 52.dp, modifier: Modifier = Modifier) {
     val (tile, cuttlefish) = cuttleIcon(app)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
     val source = remember { MutableInteractionSource() }
@@ -227,7 +227,7 @@ internal fun BubblingIcon(app: ShoalApp, side: Dp = 52.dp) {
     }
     val ring = MaterialTheme.colorScheme.primary
     Box(
-        Modifier.size(side).hoverable(source).pointerInput(Unit) {
+        modifier.size(side).hoverable(source).pointerInput(Unit) {
             // Only watches: the press still scrolls the list or reaches the card.
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

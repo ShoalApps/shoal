@@ -106,7 +106,7 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
         ) {
             item(key = "header") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    BubblingIcon(app, 96.dp)
+                    BubblingIcon(app, 96.dp, Modifier.flyingIcon(app))
                     Column(Modifier.weight(1f)) {
                         Text(app.name, Modifier.semantics { heading() }, localise = false, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         app.formerly?.let { Text("Formerly $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }

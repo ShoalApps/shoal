@@ -5,18 +5,21 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
+import io.github.shoalapps.shoal.data.Catalog
+import io.github.shoalapps.shoal.ui.AccountsScreen
+import io.github.shoalapps.shoal.ui.AppPage
+import io.github.shoalapps.shoal.ui.ChangesScreen
 import io.github.shoalapps.shoal.ui.HomeScreen
 import io.github.shoalapps.shoal.ui.ManagerTheme
+import io.github.shoalapps.shoal.ui.Screens
 import io.github.shoalapps.shoal.ui.SettingsScreen
+import io.github.shoalapps.shoal.ui.SetupScreen
+import io.github.shoalapps.shoal.ui.UpdateHistoryScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -24,8 +27,8 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(io.github.shoalapps.shoal.AppLanguage.wrap(base)) }
     /** The app whose "Check for updates" opened the Manager, if any. */
     private val highlight = mutableStateOf<String?>(null)
-    /** The screen showing; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history, shoal://changes). */
-    private val screen = mutableStateOf("home")
+    /** The screens open, the one showing last; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history, shoal://changes). */
+    private val stack = mutableStateOf(HOME)
 
     /** "Update" on a notification or "Update all" on the widget was tapped, and the home screen hasn't started yet. */
     private val updateAsked = mutableStateOf(false)
@@ -43,35 +46,54 @@ class MainActivity : ComponentActivity() {
             if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) updateFrom(intent)
         } else {
             // Recreated (a theme or language change, say): stay on the open screen, not the launch intent's.
-            screen.value = savedInstanceState.getString(STATE_SCREEN) ?: "home"
+            stack.value = savedInstanceState.getStringArrayList(STATE_SCREENS)?.takeIf { it.isNotEmpty() }?.toList() ?: HOME
         }
         // New installs and new builds are walked through setup once, which asks for this itself.
-        if (!Graph.store.setupDone) screen.value = "setup"
+        if (!Graph.store.setupDone) show("setup")
         else if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         // Again each time, so the labels follow the app language.
         Graph.scope.launch(Dispatchers.IO) { Shortcuts.publish(applicationContext) }
         setContent {
             val settings by Graph.store.settings.collectAsState()
             ManagerTheme(settings) {
-                var screen by screen
-                BackHandler(enabled = screen != "home") {
-                    if (screen == "setup") Graph.store.setupDone = true
-                    screen = if (screen == "history") "settings" else "home"
-                }
-                // Coming back to the list finds it where it was left.
-                val kept = rememberSaveableStateHolder()
-                val app = screen.removePrefix(APP).takeIf { it != screen }?.let(io.github.shoalapps.shoal.data.Catalog::of)
-                if (app != null) io.github.shoalapps.shoal.ui.AppPage(app, onBack = { screen = "home" })
-                else when (screen) {
-                    "setup" -> io.github.shoalapps.shoal.ui.SetupScreen(onDone = { Graph.store.setupDone = true; screen = "home" })
-                    "settings" -> SettingsScreen(onBack = { screen = "home" }, onSetup = { screen = "setup" }, onHistory = { screen = "history" })
-                    "history" -> io.github.shoalapps.shoal.ui.UpdateHistoryScreen(onBack = { screen = "settings" })
-                    "changes" -> io.github.shoalapps.shoal.ui.ChangesScreen(onBack = { screen = "home" })
-                    "accounts" -> io.github.shoalapps.shoal.ui.AccountsScreen(onBack = { screen = "home" })
-                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }, onChanges = { screen = "changes" }, onApp = { screen = APP + it.packageName }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false }) }
+                Screens(stack.value, ::depth, onBack = ::back) { name ->
+                    // A screen on its way out no longer answers taps.
+                    fun open(next: String) { if (stack.value.last() == name) stack.value += next }
+                    val back = { if (stack.value.last() == name) back() }
+                    val app = name.removePrefix(APP).takeIf { it != name }?.let(Catalog::of)
+                    if (app != null) AppPage(app, onBack = back)
+                    else when (name) {
+                        "setup" -> SetupScreen(onDone = back)
+                        "settings" -> SettingsScreen(onBack = back, onSetup = { show("setup") }, onHistory = { open("history") })
+                        "history" -> UpdateHistoryScreen(onBack = back)
+                        "changes" -> ChangesScreen(onBack = back, onApp = { open(APP + it.packageName) })
+                        "accounts" -> AccountsScreen(onBack = back)
+                        else -> HomeScreen(highlight.value, onSettings = { open("settings") }, onAccounts = { open("accounts") }, onChanges = { open("changes") }, onApp = { open(APP + it.packageName) }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false })
+                    }
                 }
             }
         }
+    }
+
+    private fun back() {
+        if (stack.value.last() == "setup") Graph.store.setupDone = true
+        stack.value = stack.value.dropLast(1).ifEmpty { HOME }
+    }
+
+    /** Opens a screen from outside, over the ones it's normally reached through. */
+    private fun show(name: String) {
+        stack.value = when (name) {
+            "home" -> HOME
+            "history" -> HOME + "settings" + name
+            else -> HOME + name
+        }
+    }
+
+    /** How far in a screen is, which decides the way it moves. */
+    private fun depth(name: String) = when {
+        name == "home" -> 0
+        name == "history" || name.startsWith(APP) -> 2
+        else -> 1
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -82,26 +104,26 @@ class MainActivity : ComponentActivity() {
         screenFrom(intent)
         updateFrom(intent)
         if (intent.action == ACTION_CHECK_UPDATES) {
-            screen.value = "home"
+            show("home")
             Graph.scope.launch { Graph.check() }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(STATE_SCREEN, screen.value)
+        outState.putStringArrayList(STATE_SCREENS, ArrayList(stack.value))
     }
 
     private fun updateFrom(intent: Intent) {
         if (intent.action != ACTION_UPDATE_ALL || !Graph.store.setupDone) return
-        screen.value = "home"
+        show("home")
         updateAsked.value = true
         io.github.shoalapps.shoal.data.UpdateWorker.clearReady(this)
     }
 
     private fun screenFrom(intent: Intent?) {
         val host = intent?.data?.takeIf { it.scheme == "shoal" }?.host ?: return
-        if (host == "accounts" || host == "history" || host == "changes") screen.value = host
+        if (host == "accounts" || host == "history" || host == "changes") show(host)
     }
 
     override fun onPause() {
@@ -124,6 +146,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PACKAGE = "package"
         /** An app's page, followed by its package name. */
         private const val APP = "app:"
-        private const val STATE_SCREEN = "screen"
+        private const val STATE_SCREENS = "screens"
+        private val HOME = listOf("home")
     }
 }
