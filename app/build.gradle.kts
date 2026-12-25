@@ -11,7 +11,7 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        // Shoal\'s Sentry address, given to release builds by CI; blank means reports are off.
+        // Cuttle Apps' Sentry address, given to release builds by CI; blank means reports are off.
         buildConfigField("String", "SENTRY_DSN", "\"${System.getenv("SENTRY_DSN") ?: ""}\"")
         applicationId = "io.github.shoalapps.shoal"
         minSdk = 26
@@ -37,7 +37,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Leaves out code and resources nothing uses, mostly icons. CI runs this very build before it's published.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {

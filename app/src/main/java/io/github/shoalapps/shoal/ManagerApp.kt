@@ -72,7 +72,12 @@ data class AppState(
     val download: Releases.Progress? = null,
     val message: String? = null,
     val messageKind: MessageKind = MessageKind.CHECK,
+    /** What [latest] changed, in one line, once that's known. */
+    val headline: Headline? = null,
 ) {
+    data class Headline(val build: Int, val text: String)
+
+
     /** What a message is about, which decides what "Try again" does. */
     enum class MessageKind { INFO, CHECK, INSTALL }
 
@@ -172,11 +177,26 @@ object Graph {
                 store.lastCheck = now()
                 lastCheck = store.lastCheck
             }
+            describeUpdates()
             if (answered) freshUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60_000L
             refreshUpdateCount()
             answered
         } finally {
             checking = false
+        }
+    }
+
+    /** Finds a line about each waiting update. Without one, the row shows build numbers instead. */
+    private fun describeUpdates() {
+        for (a in Catalog.apps) {
+            val release = state(a).takeIf { it.updateAvailable }?.latest ?: continue
+            if (state(a).headline?.build == release.build) continue
+            scope.launch {
+                val line = try { Releases.headline(http, release) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                if (line != null) set(a) { it.copy(headline = AppState.Headline(release.build, line)) }
+            }
         }
     }
 

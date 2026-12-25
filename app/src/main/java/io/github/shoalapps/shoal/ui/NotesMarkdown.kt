@@ -15,6 +15,15 @@ internal object NotesMarkdown {
     private val heading = Regex("""#{1,6}\s+(.+)""")
     private val bullet = Regex("""[*+•\-]\s+(.+)""")
 
+    /** The first change in some notes, as one line: its bold title if it has one, or all of it. */
+    fun headline(markdown: String): String? {
+        val blocks = parse(markdown)
+        val first = blocks.firstOrNull { it.kind == NoteBlock.Kind.BULLET } ?: blocks.firstOrNull { it.kind == NoteBlock.Kind.PARAGRAPH } ?: blocks.firstOrNull()
+        val spans = first?.spans.orEmpty().dropWhile { it.text.isBlank() }
+        val title = spans.takeWhile { it.bold }.ifEmpty { spans }.joinToString("") { it.text }
+        return title.trim().removeSuffix(":").trim().ifEmpty { null }
+    }
+
     fun parse(markdown: String): List<NoteBlock> {
         val blocks = mutableListOf<NoteBlock>()
         var kind = NoteBlock.Kind.PARAGRAPH

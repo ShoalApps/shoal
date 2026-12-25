@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""
+Uses a build of Cuttle Apps on an Android emulator the way a person would: opens each screen,
+updates an older CuttleNotes with it, then installs CuttleNotes from nothing. Any crash fails it.
+
+apks/CuttleApps.apk is what's tried. If older/CuttleApps.apk is there, that's installed first and
+then updated. If apks/debug-tests.apk is there, the instrumented tests run as well.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PKG = "io.github.shoalapps.shoal"
+NOTES = "io.github.shoalapps.squill"
+SHOTS = Path("shots")
+SHOTS.mkdir(exist_ok=True)
+log = (SHOTS / "log.txt").open("w")
+taken = 0
+
+
+def adb(*args, timeout=120):
+    try:
+        done = subprocess.run(["adb", *args], capture_output=True, text=True, errors="replace", timeout=timeout)
+        return done.stdout + done.stderr
+    except subprocess.TimeoutExpired:
+        return "TIMEOUT"
+
+
+def shell(command, timeout=120):
+    return adb("shell", command, timeout=timeout)
+
+
+def note(message):
+    print(message, flush=True)
+    print(message, file=log, flush=True)
+
+
+def fail(message):
+    shot("failed")
+    note(f"FAILED: {message}")
+    note(shell("logcat -d -t 400"))
+    sys.exit(1)
+
+
+def shot(name):
+    global taken
+    taken += 1
+    with (SHOTS / f"{taken:02d}_{name}.png").open("wb") as out:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=out, timeout=60)
+
+
+def nodes():
+    """(text, x, y) of everything on screen with words, buttons described by an icon included."""
+    for _ in range(4):
+        if "dumped" in shell("uiautomator dump /sdcard/ui.xml", timeout=40):
+            break
+        time.sleep(1)
+    else:
+        return []
+    found = []
+    try:
+        root = ET.fromstring(shell("cat /sdcard/ui.xml").strip())
+    except ET.ParseError:
+        return []
+    for node in root.iter("node"):
+        words = node.get("text") or node.get("content-desc")
+        edges = [int(n) for n in re.findall(r"\d+", node.get("bounds", ""))]
+        if words and len(edges) == 4:
+            found.append((words, (edges[0] + edges[2]) // 2, (edges[1] + edges[3]) // 2))
+    return found
+
+
+def find(text, near=None, seen=None):
+    """The thing saying exactly this; with [near], the one level with that text."""
+    seen = nodes() if seen is None else seen
+    matches = [n for n in seen if n[0] == text]
+    if near is not None:
+        rows = [n for n in seen if n[0].startswith(near)]
+        if not rows:
+            return None
+        matches = [n for n in matches if abs(n[2] - rows[0][2]) < 150]
+    return matches[0] if matches else None
+
+
+def tap(node):
+    shell(f"input tap {node[1]} {node[2]}")
+    time.sleep(1.5)
+
+
+def wait(what, check, seconds=60):
+    end = time.time() + seconds
+    while time.time() < end:
+        result = check()
+        if result:
+            return result
+        time.sleep(1.5)
+    note("On screen: " + " | ".join(n[0] for n in nodes()))
+    fail(f"timed out waiting for {what}")
+
+
+def build_of(pkg):
+    match = re.search(r"versionCode=(\d+)", shell(f"dumpsys package {pkg}"))
+    return int(match.group(1)) if match else None
+
+
+def install(path, *options):
+    said = adb("install", *options, str(path), timeout=300)
+    if "Success" not in said:
+        fail(f"couldn't install {path}: {said}")
+
+
+def crashes():
+    lines = shell("logcat -d -b crash,main AndroidRuntime:E '*:S'")
+    if PKG in lines:
+        note(lines)
+        fail("Cuttle Apps crashed")
+
+
+def open_app(*extra):
+    shell(" ".join(["am start -W -n", f"{PKG}/.MainActivity", *extra]))
+    time.sleep(3)
+    crashes()
+
+
+def get_home():
+    """Past first-run setup and the question about error reports, to the list of apps."""
+    def arrived():
+        seen = nodes()
+        for answer in ("No thanks", "Don't allow", "Don’t allow"):
+            if button := find(answer, seen=seen):
+                tap(button)
+                return None
+        if any(n[0] == "Set up Cuttle Apps" for n in seen):
+            shell("input keyevent BACK")
+            time.sleep(1.5)
+            return None
+        return any(n[0].startswith("CuttleNotes") for n in seen)
+    wait("the home screen", arrived)
+
+
+def finish_install(label, before):
+    """Waits for CuttleNotes to change, answering Android's own question if it asks one."""
+    asked = False
+
+    def done():
+        nonlocal asked
+        build = build_of(NOTES)
+        if build is not None and build != before:
+            return build
+        seen = nodes()
+        if button := find("Download", seen=seen):
+            tap(button)
+        elif any(word in n[0] for n in seen for word in ("Do you want to", "Update this app")):
+            if button := find(label, seen=seen) or find("Update anyway", seen=seen):
+                if not asked:
+                    shot("android_asks")
+                asked = True
+                tap(button)
+        return None
+    build = wait(f"CuttleNotes to {label.lower()}", done, 240)
+    note(f"CuttleNotes: {before} -> {build}, " + ("after Android asked" if asked else "without Android asking"))
+    crashes()
+
+
+def main():
+    if Path("apks/debug-tests.apk").exists():
+        install("apks/debug.apk")
+        install("apks/debug-tests.apk", "-t")
+        said = shell(f"am instrument -w {PKG}.debug.test/androidx.test.runner.AndroidJUnitRunner", timeout=400)
+        note(said)
+        if not re.search(r"^OK \(", said, re.M):
+            fail("instrumented tests")
+        adb("uninstall", f"{PKG}.debug")
+
+    older = Path("older/CuttleApps.apk")
+    if older.exists():
+        install(older)
+        shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+        open_app()
+        get_home()
+        shot("last_release")
+        before = build_of(PKG)
+        install("apks/CuttleApps.apk", "-r")
+        note(f"Cuttle Apps: {before} -> {build_of(PKG)}")
+        open_app()
+        if any(n[0] == "Set up Cuttle Apps" for n in nodes()):
+            fail("the update forgot that setup was done")
+    else:
+        install("apks/CuttleApps.apk")
+        shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+        open_app()
+        shot("setup")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    get_home()
+    # The daily check runs for the first time about now; with nothing older installed it has nothing to do.
+    time.sleep(15)
+    wait("GitHub's answer", lambda: find("Install", near="CuttleNotes"))
+    shot("home")
+
+    install("older/Squill.apk", "-i", PKG)
+    before = build_of(NOTES)
+    shell(f"am force-stop {PKG}")
+    open_app()
+    button = wait("an update to CuttleNotes", lambda: find("Update", near="CuttleNotes"))
+    time.sleep(4)
+    shot("update_ready")
+    tap(button)
+    finish_install("Update", before)
+    wait("CuttleNotes to be up to date", lambda: find("Open", near="CuttleNotes"))
+    shot("updated")
+
+    row = next(n for n in nodes() if n[0].startswith("CuttleNotes"))
+    tap(row)
+    wait("the row to open", lambda: find("Uninstall"))
+    tap(find("What's new"))
+    time.sleep(4)
+    shot("row_open")
+
+    adb("uninstall", NOTES)
+    shell(f"am force-stop {PKG}")
+    open_app()
+    tap(wait("CuttleNotes to be offered", lambda: find("Install", near="CuttleNotes")))
+    finish_install("Install", None)
+    wait("CuttleNotes to be installed", lambda: find("Open", near="CuttleNotes"))
+    shot("installed")
+
+    tap(wait("the settings button", lambda: find("Settings")))
+    wait("Settings", lambda: any(n[0] == "Install with" or n[0].startswith("Install with") for n in nodes()))
+    shot("settings")
+    for host, words in (("history", "CuttleNotes"), ("accounts", "YouTube")):
+        shell("input keyevent BACK")
+        shell(f"am force-stop {PKG}")
+        open_app("-a android.intent.action.VIEW", f"-d shoal://{host}")
+        wait(host, lambda: any(words in n[0] for n in nodes()))
+        shot(host)
+
+    # Dark, and the daily check as Android would start it.
+    shell("cmd uimode night yes")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    get_home()
+    shot("home_dark")
+    jobs = re.findall(rf"JOB #u0a\d+/(\d+):.*{re.escape(PKG)}", shell(f"dumpsys jobscheduler {PKG}"))
+    note(f"Scheduled jobs: {jobs}")
+    if not jobs:
+        fail("the daily check isn't scheduled")
+    for job in set(jobs):
+        note(shell(f"cmd jobscheduler run -f {PKG} {job}"))
+    time.sleep(10)
+    crashes()
+    worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
+    note(worker)
+    if "Could not instantiate" in worker or "Could not create Worker" in worker:
+        fail("the daily check couldn't start")
+    note("Everything worked")
+
+
+if __name__ == "__main__":
+    main()

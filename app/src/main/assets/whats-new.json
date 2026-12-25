@@ -1,10 +1,14 @@
 [
   {
-    "title": "Shoal is now Cuttle Apps",
-    "body": "A new name and icon for the same app. Your settings, sign-ins and updates carry on as before."
+    "title": "A simpler home screen",
+    "body": "Apps are grouped by what they need, and each update says what it brings. Tap an app for its versions, notes and everything else. How installs work has moved to Settings, and only comes back here if it needs your help."
   },
   {
-    "title": "The other apps have new names too",
-    "body": "Angelfish is now CuttleTube, Butterflyfish is now CuttleFeed and Squill is now CuttleNotes. Each card shows the old name as well, and an app takes on its new name on your phone when it next updates."
+    "title": "A much smaller app",
+    "body": "Code and pictures nothing uses are left out, so Cuttle Apps downloads and installs faster."
+  },
+  {
+    "title": "Smaller downloads for other apps too",
+    "body": "When an app offers a small version for your phone's processor, Cuttle Apps now picks that one by itself."
   }
 ]

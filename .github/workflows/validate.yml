@@ -19,4 +19,25 @@ jobs:
       - name: Validate translation catalogues
         run: python3 tools/check-locales.py
       - name: Build app and UI tests; run unit tests
-        run: ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
+        run: ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace
+      - name: Collect the APKs
+        run: |
+          mkdir apks
+          cp app/build/outputs/apk/release/app-release.apk apks/CuttleApps.apk
+          cp app/build/outputs/apk/debug/app-debug.apk apks/debug.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/debug-tests.apk
+          ls -l apks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apks
+          path: apks
+          retention-days: 7
+
+  # The release build has unused code left out, so it's run as well as compiled.
+  run:
+    needs: build
+    uses: ./.github/workflows/emulator.yml
+    permissions:
+      contents: write
+    with:
+      artifact: apks
