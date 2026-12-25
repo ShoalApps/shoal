@@ -10,7 +10,7 @@ their GitHub releases, and keeps itself up to date too.
 - **Only the Cuttle apps**: every download is checked for the right package name and the Cuttle Apps
   release signature before anything installs it, so a tampered file is refused even with root.
 - **Set up once**: a setup screen covers installing, battery optimisation, notifications and background updates.
-- **One tap to update**: the notification and the home-screen widget can both start every update that's ready.
+- **One tap to update**: the notification and the home-screen widget can both start every update that's ready. Settings → Add the widget puts it on the home screen.
 - **Keep a version**: hold any app on the version it's on while the others update.
 - **Release channels**: Settings → Release channel picks Nightly (every build, the default), Beta (builds out for two days) or Stable (builds out for a week). Mark a GitHub release as a pre-release to keep it off Beta and Stable. A slower channel never downgrades; apps wait until it catches up.
 - **Your data, your say**: downloads wait for Wi-Fi unless you agree to use mobile data, and can be cancelled part-way. If the connection drops, they carry on from where they stopped.
