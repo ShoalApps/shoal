@@ -175,6 +175,23 @@ def finish_install(label, before):
     crashes()
 
 
+def keep_cuttle_apps():
+    """Keeps Cuttle Apps on the build being tried, or updating everything would replace it with the last release."""
+    tap(max((n for n in nodes() if n[0] == "Cuttle Apps"), key=lambda n: n[2]))
+    button = wait("a version to keep", lambda: find("Keep this version") or find("Allow updates"))
+    if button[0] == "Keep this version":
+        tap(button)
+
+
+def scroll_to(text):
+    for _ in range(8):
+        if found := next((n for n in nodes() if n[0].startswith(text)), None):
+            return found
+        shell("input swipe 540 1700 540 900 400")
+        time.sleep(1)
+    fail(f"couldn't find {text}")
+
+
 def main():
     if Path("apks/debug-tests.apk").exists():
         install("apks/debug.apk")
@@ -211,6 +228,16 @@ def main():
         shot("notification")
         shell("cmd statusbar collapse")
         time.sleep(1)
+        # Its button starts the update.
+        shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+        get_home()
+        keep_cuttle_apps()
+        before = build_of(NOTES)
+        shell("input keyevent HOME")
+        shell("cmd statusbar expand-notifications")
+        tap(wait("the notification's button", lambda: find("Update all") or find("Update")))
+        finish_install("Update", before)
+        shot("updated_from_notification")
         adb("uninstall", NOTES)
         shell(f"am force-stop {PKG}")
         open_app()
@@ -302,19 +329,27 @@ def main():
     shell(f"am force-stop {PKG}")
     crashes()
 
-    # What the notification's button and the widget do. Cuttle Apps is kept as it is, or it would be replaced
-    # by the last release while being tried out.
+    # The widget: added from Settings, then its button starts the update.
     open_app()
     get_home()
-    tap(max((n for n in nodes() if n[0] == "Cuttle Apps"), key=lambda n: n[2]))
-    tap(wait("a version to keep", lambda: find("Keep this version")))
+    keep_cuttle_apps()
+    tap(find("Settings"))
+    tap(scroll_to("Add the widget"))
+    shot("adding_widget")
+    tap(wait("the launcher's question", lambda: find("Add to home screen") or find("Add to Home screen") or find("Add automatically")))
     adb("uninstall", NOTES)
     install("older/Squill.apk", "-i", PKG)
     before = build_of(NOTES)
     shell(f"am force-stop {PKG}")
-    open_app(f"-a {PKG}.UPDATE_ALL")
+    open_app()
+    shell("input keyevent HOME")
+    wait("the widget to show the update", lambda: find("1 update ready"))
+    shot("widget")
+    tap(find("Update all"))
     finish_install("Update", before)
-    shot("updated_from_notification")
+    shell("input keyevent HOME")
+    wait("the widget to see it's done", lambda: find("All your apps are up to date"))
+    shot("widget_done")
 
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")

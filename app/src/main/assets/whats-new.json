@@ -1,10 +1,6 @@
 [
   {
-    "title": "Update straight from the notification",
-    "body": "Update notifications now have an Update button that starts everything that's ready. Update all on the home-screen widget does the same, where before it only looked for updates."
-  },
-  {
-    "title": "Downloads carry on where they stopped",
-    "body": "If the connection drops, Cuttle Apps tries again by itself and continues from what it already has, even after it's been closed. Cancelling still clears the download."
+    "title": "Add the widget from Settings",
+    "body": "Settings → Background updates → Add the widget puts it on your home screen, where it shows what's ready and can update everything with one tap."
   }
 ]

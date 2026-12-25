@@ -2,6 +2,9 @@
 
 package io.github.shoalapps.shoal.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -47,6 +50,7 @@ import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.UpdateWorker
+import io.github.shoalapps.shoal.widget.ShoalWidgetReceiver
 import androidx.compose.material.icons.rounded.Favorite
 import io.github.shoalapps.common.ui.SupportCard
 import io.github.shoalapps.shoal.AppLanguage
@@ -69,6 +73,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
     val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     var methodKey by remember { mutableIntStateOf(0) }
     val shizuku = remember(Graph.methodVersion, methodKey) { Installer.shizukuState(context) }
+    val canAddWidget = remember { AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
@@ -109,6 +114,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
             }
             group("Background updates") {
                 row { sh -> Link("Set up Cuttle Apps", "Battery, background updates and permissions", sh) { onSetup() } }
+                if (canAddWidget) row { sh -> Link("Add the widget", "See and start updates from your home screen", sh) { addWidget(context) } }
                 row { sh -> Link("Update history", "Installs, updates and failures", sh) { onHistory() } }
                 row { sh ->
                     Toggle("Update automatically", "Check every hour; install silently with Shevery (or Shizuku) or root, otherwise notify", s.autoUpdate, sh) { v ->
@@ -153,6 +159,11 @@ private fun Toggle(title: String, body: String?, checked: Boolean, shapes: ListI
 
 @Composable
 private fun Link(title: String, body: String?, shapes: ListItemShapes, onClick: () -> Unit) = SettingsLink(title, body, shapes, onClick = onClick)
+
+/** The launcher asks where to put it, or adds it once you agree. */
+private fun addWidget(context: Context) {
+    runCatching { AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, ShoalWidgetReceiver::class.java), null, null) }
+}
 
 private fun channelIcon(channel: Channel) = when (channel) {
     Channel.STABLE -> Icons.Rounded.Verified
