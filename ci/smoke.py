@@ -229,9 +229,9 @@ def main():
     row = next(n for n in nodes() if n[0].startswith("CuttleNotes"))
     tap(row)
     wait("the row to open", lambda: find("Uninstall"))
-    # The first is the button along the top.
-    tap([n for n in nodes() if n[0] == "What's new"][-1])
-    time.sleep(4)
+    # The highest one is the button along the top, for every app's changes.
+    tap(max((n for n in nodes() if n[0] == "What's new"), key=lambda n: n[2]))
+    wait("CuttleNotes' notes", lambda: find("Close"))
     shot("row_open")
 
     adb("uninstall", NOTES)
