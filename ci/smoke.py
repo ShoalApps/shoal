@@ -177,8 +177,16 @@ def finish_install(label, before):
 
 def keep_cuttle_apps():
     """Keeps Cuttle Apps on the build being tried, or updating everything would replace it with the last release."""
-    tap(max((n for n in nodes() if n[0] == "Cuttle Apps"), key=lambda n: n[2]))
-    button = wait("a version to keep", lambda: find("Keep this version") or find("Allow updates"))
+    def opened():
+        seen = nodes()
+        if button := find("Keep this version", seen=seen) or find("Allow updates", seen=seen):
+            return button
+        # The rows move as each app's changes load, so a tap can miss.
+        rows = [n for n in seen if n[0] == "Cuttle Apps"]
+        if len(rows) > 1 and not find("Source code", seen=seen):
+            tap(max(rows, key=lambda n: n[2]))
+        return None
+    button = wait("a version to keep", opened)
     if button[0] == "Keep this version":
         tap(button)
 
