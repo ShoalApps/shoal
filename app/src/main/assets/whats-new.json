@@ -1,10 +1,6 @@
 [
   {
-    "title": "Smooth from screen to screen",
-    "body": "An app's icon glides from the list onto its page, and swiping back shows the screen underneath as you go. Every screen is where you left it."
-  },
-  {
-    "title": "From What's new to the app",
-    "body": "Open a change in What's new and tap See this app to go straight to its page."
+    "title": "Leave while it downloads",
+    "body": "Downloads carry on when you go to another app or turn the screen off. A notification shows how far each one is, with a Cancel button, and another tells you when it's ready to install."
   }
 ]

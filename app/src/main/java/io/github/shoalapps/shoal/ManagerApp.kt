@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.Changelog
+import io.github.shoalapps.shoal.data.DownloadService
 import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.Store
@@ -51,6 +52,9 @@ class ManagerApp : Application() {
             NotificationChannel(UpdateWorker.CHANNEL, io.github.shoalapps.shoal.AppLanguage.translate("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "New versions of Cuttle apps"
             },
+        )
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(DownloadService.CHANNEL, AppLanguage.translate("Downloads"), NotificationManager.IMPORTANCE_LOW),
         )
         UpdateWorker.schedule(this)
         Graph.scope.launch(Dispatchers.IO) { Changelog.restore(); Graph.settleAttempts(); Graph.cleanUp() }
@@ -218,7 +222,10 @@ object Graph {
     }
 
     /** Installs from a tap. It belongs to the app, not the screen, so opening Settings doesn't stop it. */
-    fun startInstall(app: ShoalApp, mobileData: Boolean = false) { scope.launch { install(app, mobileData = mobileData) } }
+    fun startInstall(app: ShoalApp, mobileData: Boolean = false) {
+        scope.launch { install(app, mobileData = mobileData) }
+        DownloadService.start(this.app)
+    }
 
     var updatingAll by mutableStateOf(false)
         private set
@@ -226,7 +233,26 @@ object Graph {
     fun startUpdateAll(mobileData: Boolean = false) {
         if (updatingAll) return
         updatingAll = true
-        scope.launch { try { updateAll(mobileData = mobileData) } finally { updatingAll = false } }
+        updateAllJob = scope.launch { try { updateAll(mobileData = mobileData) } finally { updatingAll = false } }
+        DownloadService.start(app)
+    }
+
+    private var updateAllJob: Job? = null
+
+    /** Whether anything is still being downloaded or handed to Android. */
+    internal val working get() = updatingAll || installing.isNotEmpty()
+
+    /** Whether Cuttle Apps is on screen. */
+    internal val visible get() = visibleSince != -1
+
+    internal fun isWaiting(app: ShoalApp) = waiting.containsKey(app.packageName)
+
+    internal fun failed(app: ShoalApp) = state(app).let { it.message != null && it.messageKind == AppState.MessageKind.INSTALL }
+
+    /** Stops every download, and "Update all" with it. */
+    fun cancelAll() {
+        Catalog.apps.forEach(::cancelDownload)
+        updateAllJob?.cancel()
     }
 
     /** Stops a download. Once Android is installing it, it's too late. */
@@ -303,6 +329,7 @@ object Graph {
 
     internal fun finished(pkg: String, outcome: Installer.Outcome) {
         val app = Catalog.of(pkg) ?: return
+        if (outcome !is Installer.Outcome.WaitingForYou && questions.remove(pkg) != null && questions.isEmpty()) UpdateWorker.clearQuestion(this.app)
         when (outcome) {
             // Already noted by willWait; Android may even have answered by now.
             is Installer.Outcome.WaitingForYou -> Unit
@@ -338,6 +365,18 @@ object Graph {
     /** Noted before Android gets the install, so its answer can't arrive first. */
     internal fun willWait(pkg: String, session: Int) { waiting[pkg] = session }
 
+    /** Android's questions about installs that got that far while Cuttle Apps wasn't on screen, by package. */
+    private val questions = java.util.concurrent.ConcurrentHashMap<String, android.content.Intent>()
+
+    /** Android won't open its question over another app, so a notification leads back to it. Returns whether that was needed. */
+    internal fun askLater(pkg: String, question: android.content.Intent): Boolean {
+        val app = Catalog.of(pkg) ?: return false
+        if (visible) return false
+        questions[pkg] = question
+        UpdateWorker.announceQuestion(this.app, questions.keys.mapNotNull(Catalog::of).ifEmpty { listOf(app) })
+        return true
+    }
+
     /** Installs Cuttle Apps gave up on itself. Android reports those as cancelled, which isn't news. */
     private val abandoned = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
 
@@ -359,6 +398,12 @@ object Graph {
         refreshInstalled()
         if (app.packageManager.canRequestPackageInstalls()) {
             for (a in Catalog.apps) set(a) { if (it.messageKind == AppState.MessageKind.PERMISSION) it.copy(message = null, messageKind = AppState.MessageKind.CHECK) else it }
+        }
+        // Android's question about something that finished downloading while you were elsewhere.
+        questions.keys.firstOrNull()?.let { pkg ->
+            val question = questions.remove(pkg)
+            if (questions.isEmpty()) UpdateWorker.clearQuestion(app)
+            if (question != null && runCatching { app.startActivity(question) }.isSuccess) return
         }
         if (waiting.isEmpty()) return
         val visit = visits
