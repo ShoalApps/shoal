@@ -124,8 +124,7 @@ object Releases {
             .url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=30")
             .build()
         http.newCall(request).execute().use { response ->
-            if (response.code == 403 || response.code == 429) return@withContext feed(http, app)
-            check(response.isSuccessful) { "Couldn't load release notes" }
+            if (!response.isSuccessful) return@withContext feed(http, app)
             val entries = org.json.JSONArray(response.body?.string() ?: error("Missing release notes"))
             (0 until entries.length()).mapNotNull { index ->
                 val entry = entries.getJSONObject(index)

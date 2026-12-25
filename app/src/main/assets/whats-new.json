@@ -4,6 +4,10 @@
     "body": "The top of the home screen now says how things stand: whether your apps are up to date, when that was checked, and one button for every update. Touch the water to send the cuttlefish on a lap."
   },
   {
+    "title": "The cuttlefish swims in your notifications",
+    "body": "On Android 16, a download's notification has the cuttlefish swimming along its bar."
+  },
+  {
     "title": "What's new, whatever your network",
     "body": "Release notes now load when GitHub has had too many questions from your mobile network. They used to say they couldn't be loaded."
   }
