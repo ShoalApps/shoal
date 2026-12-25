@@ -22,6 +22,7 @@ object Changelog {
     private val serializer = ListSerializer(Releases.Note.serializer())
     private val mutex = Mutex()
     private val asked = mutableMapOf<String, Pair<Int?, Long>>()
+    private const val KEPT = 30
     private fun file(app: ShoalApp) = File(Graph.app.filesDir, "changelog/${app.packageName}.json")
 
     /** Reads what was kept last time. */
@@ -67,7 +68,10 @@ object Changelog {
         val (lastBuild, lastTime) = asked[app.packageName] ?: (null to 0L)
         val now = System.currentTimeMillis()
         if (!again && known != null && lastBuild == build && now - lastTime < 60 * 60 * 1000L) return@withLock
-        val found = Releases.notes(Graph.http, app)
+        val fresh = Releases.notes(Graph.http, app)
+        // What was known before says which builds are pre-releases, and goes further back, than GitHub's feed does.
+        val found = (fresh.map { note -> note.copy(prerelease = note.prerelease && known?.find { it.build == note.build }?.prerelease != false) } + known.orEmpty())
+            .distinctBy { it.build }.sortedByDescending { it.build }.take(KEPT)
         asked[app.packageName] = build to now
         notes[app.packageName] = withoutRepeats(found)
         withContext(Dispatchers.IO) {

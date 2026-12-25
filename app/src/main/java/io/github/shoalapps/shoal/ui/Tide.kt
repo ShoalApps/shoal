@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -63,7 +64,8 @@ internal fun tideTitle(problem: String?, ready: Int, checking: Boolean, checkedB
 internal fun TideCard(problem: String?, ready: Int, everythingCurrent: Boolean, wifiOnly: Boolean, autoUpdate: Boolean, silent: Boolean, onUpdateAll: () -> Unit) {
     val scope = rememberCoroutineScope()
     val card by animateColorAsState(if (problem != null) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer, label = "card")
-    Surface(shape = RoundedCornerShape(28.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+    val words = if (problem != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer
+    Surface(shape = RoundedCornerShape(28.dp), color = card, contentColor = words, modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -78,7 +80,7 @@ internal fun TideCard(problem: String?, ready: Int, everythingCurrent: Boolean, 
                     line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp)) }
                     LastChecked(Graph.lastCheck)
                 }
-                if (ready < 2) TextButton(onClick = { scope.launch { Graph.check() } }, enabled = !Graph.checking) {
+                if (ready < 2) TextButton(onClick = { scope.launch { Graph.check() } }, enabled = !Graph.checking, colors = ButtonDefaults.textButtonColors(contentColor = words, disabledContentColor = words.copy(alpha = .6f))) {
                     Text(if (Graph.checking) "Checking…" else if (problem != null) "Try again" else "Check now")
                 }
             }
