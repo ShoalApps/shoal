@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(io.github.shoalapps.shoal.AppLanguage.wrap(base)) }
     /** The app whose "Check for updates" opened the Manager, if any. */
     private val highlight = mutableStateOf<String?>(null)
-    /** The screen showing; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history). */
+    /** The screen showing; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history, shoal://changes). */
     private val screen = mutableStateOf("home")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,8 +59,9 @@ class MainActivity : ComponentActivity() {
                     "setup" -> io.github.shoalapps.shoal.ui.SetupScreen(onDone = { Graph.store.setupDone = true; screen = "home" })
                     "settings" -> SettingsScreen(onBack = { screen = "home" }, onSetup = { screen = "setup" }, onHistory = { screen = "history" })
                     "history" -> io.github.shoalapps.shoal.ui.UpdateHistoryScreen(onBack = { screen = "settings" })
+                    "changes" -> io.github.shoalapps.shoal.ui.ChangesScreen(onBack = { screen = "home" })
                     "accounts" -> io.github.shoalapps.shoal.ui.AccountsScreen(onBack = { screen = "home" })
-                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }) }
+                    else -> kept.SaveableStateProvider("home") { HomeScreen(highlight.value, onSettings = { screen = "settings" }, onAccounts = { screen = "accounts" }, onChanges = { screen = "changes" }) }
                 }
             }
         }
@@ -85,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
     private fun screenFrom(intent: Intent?) {
         val host = intent?.data?.takeIf { it.scheme == "shoal" }?.host ?: return
-        if (host == "accounts" || host == "history") screen.value = host
+        if (host == "accounts" || host == "history" || host == "changes") screen.value = host
     }
 
     override fun onPause() {

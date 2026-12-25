@@ -53,7 +53,7 @@ def shot(name):
 
 
 def nodes():
-    """(text, x, y) of everything on screen with words, buttons described by an icon included."""
+    """(text, x, y, top, bottom) of everything on screen with words, buttons described by an icon included."""
     for _ in range(4):
         if "dumped" in shell("uiautomator dump /sdcard/ui.xml", timeout=40):
             break
@@ -69,19 +69,19 @@ def nodes():
         words = node.get("text") or node.get("content-desc")
         edges = [int(n) for n in re.findall(r"\d+", node.get("bounds", ""))]
         if words and len(edges) == 4:
-            found.append((words, (edges[0] + edges[2]) // 2, (edges[1] + edges[3]) // 2))
+            found.append((words, (edges[0] + edges[2]) // 2, (edges[1] + edges[3]) // 2, edges[1], edges[3]))
     return found
 
 
 def find(text, near=None, seen=None):
-    """The thing saying exactly this; with [near], the one level with that text."""
+    """The thing saying exactly this; with [near], the one in the row starting with that text."""
     seen = nodes() if seen is None else seen
     matches = [n for n in seen if n[0] == text]
     if near is not None:
         rows = [n for n in seen if n[0].startswith(near)]
         if not rows:
             return None
-        matches = [n for n in matches if abs(n[2] - rows[0][2]) < 150]
+        matches = [n for n in matches if rows[0][3] - 60 <= n[2] <= rows[0][4] + 60]
     return matches[0] if matches else None
 
 
@@ -143,14 +143,17 @@ def get_home():
 
 def finish_install(label, before):
     """Waits for CuttleNotes to change, answering Android's own question if it asks one."""
-    asked = False
+    asked = swum = False
 
     def done():
-        nonlocal asked
+        nonlocal asked, swum
         build = build_of(NOTES)
         if build is not None and build != before:
             return build
         seen = nodes()
+        if not swum and any(n[0].startswith(("Downloading", "Installing")) for n in seen):
+            shot("loading")
+            swum = True
         if button := find("Download", seen=seen):
             tap(button)
         elif any(word in n[0] for n in seen for word in ("Do you want to", "Update this app")):
@@ -189,13 +192,24 @@ def main():
         if any(n[0] == "Set up Cuttle Apps" for n in nodes()):
             fail("the update forgot that setup was done")
     else:
+        # An older CuttleNotes that Android would ask about, for the first background check to find.
+        install("older/Squill.apk")
         install("apks/CuttleApps.apk")
         shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
         open_app()
         shot("setup")
+        wait("a notification about the update", lambda: re.search(r"has an update|app updates", shell("dumpsys notification --noredact")), 120)
+        shell("cmd statusbar expand-notifications")
+        time.sleep(3)
+        shot("notification")
+        shell("cmd statusbar collapse")
+        time.sleep(1)
+        adb("uninstall", NOTES)
+        shell(f"am force-stop {PKG}")
+        open_app()
     shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
     get_home()
-    # The daily check runs for the first time about now; with nothing older installed it has nothing to do.
+    # The hourly check runs for the first time about now; with nothing older installed it has nothing to do.
     time.sleep(15)
     wait("GitHub's answer", lambda: find("Install", near="CuttleNotes"))
     shot("home")
@@ -215,7 +229,7 @@ def main():
     row = next(n for n in nodes() if n[0].startswith("CuttleNotes"))
     tap(row)
     wait("the row to open", lambda: find("Uninstall"))
-    tap(find("What's new"))
+    tap(find("What's new", near="CuttleNotes"))
     time.sleep(4)
     shot("row_open")
 
@@ -230,14 +244,14 @@ def main():
     tap(wait("the settings button", lambda: find("Settings")))
     wait("Settings", lambda: any(n[0] == "Install with" or n[0].startswith("Install with") for n in nodes()))
     shot("settings")
-    for host, words in (("history", "CuttleNotes"), ("accounts", "YouTube")):
+    for host, words in (("history", "CuttleNotes"), ("accounts", "YouTube"), ("changes", "CuttleTube")):
         shell("input keyevent BACK")
         shell(f"am force-stop {PKG}")
         open_app("-a android.intent.action.VIEW", f"-d shoal://{host}")
         wait(host, lambda: any(words in n[0] for n in nodes()))
         shot(host)
 
-    # Dark, and the daily check as Android would start it.
+    # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
     shell(f"am force-stop {PKG}")
     open_app()
@@ -249,7 +263,7 @@ def main():
     note(f"Scheduled jobs: {jobs}")
     if not jobs:
         note("\n".join(line for line in listed.splitlines() if "JOB" in line))
-        fail("the daily check isn't scheduled")
+        fail("the hourly check isn't scheduled")
     for space, job in jobs:
         note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
     time.sleep(10)
@@ -257,7 +271,7 @@ def main():
     worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
     note(worker)
     if "Could not instantiate" in worker or "Could not create Worker" in worker:
-        fail("the daily check couldn't start")
+        fail("the hourly check couldn't start")
     note("Everything worked")
 
 

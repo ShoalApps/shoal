@@ -29,16 +29,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.common.ui.LocalisedText as Text
-import io.github.shoalapps.shoal.data.Channel
+import io.github.shoalapps.shoal.data.Changelog
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit, installedBuild: Int? = null) {
-    var notes by remember(app, latestBuild) { mutableStateOf<List<Releases.Note>?>(null) }
+    val entries = Changelog.of(app)
     var failed by remember(app, latestBuild) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var history by rememberSaveable(app.packageName, latestBuild) { mutableStateOf(false) }
@@ -46,24 +45,23 @@ internal fun ReleaseNotes(app: ShoalApp, latestBuild: Int?, onClose: () -> Unit,
     LaunchedEffect(app, latestBuild, attempt) {
         failed = false
         try {
-            val channel = Channel.of(Graph.store.settings.value.channel)
-            notes = Releases.notes(Graph.http, app, includePrereleases = channel == Channel.NIGHTLY)
+            Changelog.load(app, latestBuild, again = attempt > 0)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            failed = true
+            // Whatever was kept from last time is still worth showing.
+            failed = Changelog.of(app) == null
         }
     }
 
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("What's new", style = MaterialTheme.typography.titleMedium)
-        val entries = notes
         when {
             failed -> {
                 Text("Couldn't load release notes")
                 TextButton(onClick = { attempt++ }) { Text("Try again") }
             }
-            entries == null -> Text("Loading release notes…")
+            entries == null -> FishBar()
             entries.isEmpty() -> Text("No releases yet")
             else -> {
                 val (shown, older) = splitNotes(entries, installedBuild, latestBuild)
@@ -99,7 +97,7 @@ private fun ReleaseNote(note: Releases.Note) {
 }
 
 @Composable
-private fun NoteBlockText(block: NoteBlock) {
+internal fun NoteBlockText(block: NoteBlock) {
     val text = styled(block.spans)
     when (block.kind) {
         NoteBlock.Kind.HEADING -> Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, localise = false)

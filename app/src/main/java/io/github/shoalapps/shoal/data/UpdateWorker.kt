@@ -22,66 +22,105 @@ import io.github.shoalapps.shoal.R
 import java.util.concurrent.TimeUnit
 
 /**
- * Once a day: checks every installed Cuttle app for a newer release. With Shizuku or root it
- * installs them silently; otherwise it posts a notification to install with a tap.
+ * Once an hour: looks for newer releases of the installed Cuttle apps. Whatever can go in silently
+ * does (Shizuku, root, or Android 12+ for apps installed from here); the rest gets one notification
+ * for each new build, to install with a tap. Both say what changed.
  */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val s = Graph.store.settings.value
-        if (!s.autoUpdate) return Result.success()
-        if (!NetworkPolicy.allowed()) return Result.retry()
-        // GitHub not answering shouldn't cost a whole day.
+        // Without a connection there's another chance within the hour.
+        if (!s.autoUpdate || !NetworkPolicy.allowed()) return Result.success()
         if (!Graph.check() && runAttemptCount < 3) return Result.retry()
         val pending = Catalog.apps.filter { Graph.eligible(it) }
         if (pending.isEmpty()) return Result.success()
+        pending.forEach { Changelog.tryLoad(it, build(it)) }
         val method = Installer.pick(applicationContext, s.installMethod)
-        if (method != Installer.Method.STANDARD) {
-            Graph.updateAll(background = true)
-            val report = pending.filter { eligibleForUpdate(it.packageName, true, Graph.store.heldPackages.value) }
-            if (report.isEmpty()) return Result.success()
-            val failed = report.filter { Graph.eligible(it) }
-            notify(if (failed.isEmpty()) "Updated ${report.joinToString { it.name }}" else "Couldn't update ${failed.joinToString { it.name }}", if (failed.isEmpty()) null else "Tap to try again")
-        } else {
-            val quiet = pending.filter { it != Catalog.manager && Installer.canUpdateQuietly(applicationContext, it) }
-            quiet.forEach { if (Graph.eligible(it)) Graph.install(it, background = true) }
-            // Android reports these a little later, once each one has gone in.
-            if (quiet.isNotEmpty()) { kotlinx.coroutines.delay(45_000); Graph.refreshInstalled() }
-            val report = pending.filter { eligibleForUpdate(it.packageName, true, Graph.store.heldPackages.value) }
-            if (report.isEmpty()) return Result.success()
-            val updated = quiet.filter { it in report && Graph.states[it.packageName]?.updateAvailable != true }
-            val left = report - updated.toSet()
-            when {
-                left.isEmpty() -> notify("Updated ${updated.joinToString { it.name }}", null)
-                else -> notify(
-                    if (left.size == 1) "${left[0].name} has an update" else "${left.size} app updates",
-                    "Tap to install. With Shizuku or root, Cuttle Apps can do this for you.",
-                )
-            }
+        val silent = pending.filter { method != Installer.Method.STANDARD || it != Catalog.manager && Installer.canUpdateQuietly(applicationContext, it) }
+        if (!NetworkPolicy.downloadsAllowed()) {
+            // The silent ones go in once there's Wi-Fi, so there's nothing to say about them yet.
+            announce(pending - silent.toSet())
+            return Result.success()
         }
+        val changes = pending.associateWith { Changelog.changes(it, Graph.states[it.packageName]?.installed, build(it)) }
+        val (self, others) = silent.filter { worthTrying(Graph.store.backgroundTry(it.packageName), build(it), System.currentTimeMillis()) }.partition { it == Catalog.manager }
+        others.forEach { install(it) }
+        // Android reports its own installs a little later, once each one has gone in.
+        if (others.isNotEmpty() && method == Installer.Method.STANDARD) kotlinx.coroutines.delay(45_000)
+        Graph.refreshInstalled()
+        val updated = others.filter { Graph.states[it.packageName]?.updateAvailable != true }
+        if (updated.isNotEmpty()) notify(UPDATED, "Updated ${updated.joinToString { it.name }}", lines(updated, changes), "shoal://changes")
+        val failed = if (method == Installer.Method.STANDARD) emptyList() else others - updated.toSet()
+        if (failed.isNotEmpty()) notify(FAILED, "Couldn't update ${failed.joinToString { it.name }}", listOf(AppLanguage.translate("Tap to try again")), null)
+        announce(pending - silent.toSet() + if (method == Installer.Method.STANDARD) silent.filter { Graph.eligible(it) } else emptyList())
+        // Last, because Android stops Cuttle Apps while it's being replaced.
+        self.forEach { install(it) }
         return Result.success()
     }
 
-    private fun notify(title: String, text: String?) {
+    private fun build(app: ShoalApp) = Graph.states[app.packageName]?.latest?.build ?: 0
+
+    private suspend fun install(app: ShoalApp) {
+        if (!Graph.eligible(app)) return
+        Graph.store.setBackgroundTry(app.packageName, build(app), System.currentTimeMillis())
+        Graph.install(app, background = true)
+    }
+
+    /** Tells you about updates that need a tap, once for each build. */
+    private fun announce(apps: List<ShoalApp>) {
+        val keys = apps.map { "${it.packageName}:${build(it)}" }.toSet()
+        val isNew = !Graph.store.announced.containsAll(keys)
+        Graph.store.announced = keys
+        if (apps.isEmpty() || !isNew) return
+        val changes = apps.associateWith { Changelog.changes(it, Graph.states[it.packageName]?.installed, build(it)) }
+        notify(
+            READY, if (apps.size == 1) "${apps[0].name} has an update" else "${apps.size} app updates",
+            lines(apps, changes).ifEmpty { listOf(AppLanguage.translate("Tap to install")) }, null,
+        )
+    }
+
+    /** What changed: each change for one app, or the main one for each of several. */
+    private fun lines(apps: List<ShoalApp>, changes: Map<ShoalApp, List<String>>): List<String> =
+        if (apps.size == 1) changes[apps[0]].orEmpty().take(6)
+        else apps.mapNotNull { app -> changes[app]?.firstOrNull()?.let { "${app.name}: $it" } }
+
+    private fun notify(id: Int, title: String, lines: List<String>, opens: String?) {
         val ctx = applicationContext
         if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val intent = Intent(ctx, MainActivity::class.java)
+        if (opens != null) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(opens))
+        val open = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_cuttle)
             .setContentTitle(AppLanguage.translate(title))
-            .apply { if (text != null) setContentText(AppLanguage.translate(text)) }
+            .apply {
+                lines.firstOrNull()?.let { setContentText(it) }
+                if (lines.size > 1) setStyle(NotificationCompat.InboxStyle().also { style -> lines.forEach(style::addLine) })
+            }
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(ctx).notify(1, n)
+        NotificationManagerCompat.from(ctx).notify(id, n)
     }
 
     companion object {
         const val CHANNEL = "updates"
+        private const val READY = 1
+        private const val UPDATED = 2
+        private const val FAILED = 3
+        private const val DAY = 24 * 60 * 60 * 1000L
+
+        /** An update that didn't go in is left alone for a day, rather than tried again every hour. */
+        internal fun worthTrying(last: Pair<Int, Long>?, build: Int, now: Long): Boolean =
+            last == null || last.first != build || now - last.second >= DAY
+
+        /** Takes away the "has an update" notification once nothing is waiting. */
+        fun clearReady(context: Context) = NotificationManagerCompat.from(context).cancel(READY)
 
         fun schedule(context: Context) {
-            val wifi = Graph.store.settings.value.wifiOnly
-            val request = PeriodicWorkRequestBuilder<UpdateWorker>(24, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(if (wifi) NetworkType.UNMETERED else NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+            // Any connection will do to look; "Only on Wi-Fi" holds back the downloads themselves.
+            val request = PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork("updates", ExistingPeriodicWorkPolicy.UPDATE, request)
         }

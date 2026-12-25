@@ -7,9 +7,9 @@ import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import io.github.shoalapps.shoal.ui.NotesMarkdown
 import java.io.File
 import java.security.MessageDigest
 
@@ -111,13 +111,12 @@ object Releases {
         return Release(app, pick.build, apk, pick.pageUrl, channel)
     }
 
-    data class Note(val build: Int, val message: String?)
+    /** What one build changed; [message] is null if its description doesn't say. */
+    @Serializable
+    data class Note(val build: Int, val message: String?, val published: Long = 0, val prerelease: Boolean = false)
 
-    /**
-     * Fetch notes only when someone opens What's new, leaving update checks independent.
-     * Pre-releases are only worth describing to those on Nightly, the one channel that offers them.
-     */
-    suspend fun notes(http: OkHttpClient, app: ShoalApp, includePrereleases: Boolean = false): List<Note> = withContext(Dispatchers.IO) {
+    /** The notes of an app's recent builds. [Changelog] keeps them, so this isn't asked at every check. */
+    suspend fun notes(http: OkHttpClient, app: ShoalApp): List<Note> = withContext(Dispatchers.IO) {
         check(NetworkPolicy.allowed()) { "Release notes need an allowed network" }
         val request = Request.Builder()
             .url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=30")
@@ -127,32 +126,16 @@ object Releases {
             val entries = org.json.JSONArray(response.body?.string() ?: error("Missing release notes"))
             (0 until entries.length()).mapNotNull { index ->
                 val entry = entries.getJSONObject(index)
-                val build = notedBuild(entry.optString("tag_name"), entry.optBoolean("draft"), entry.optBoolean("prerelease"), includePrereleases)
-                if (build == null) null
-                else Note(build, releaseMessage(entry.optString("body", "")))
+                val build = notedBuild(entry.optString("tag_name"), entry.optBoolean("draft")) ?: return@mapNotNull null
+                val published = runCatching { java.time.Instant.parse(entry.optString("published_at")).toEpochMilli() }.getOrDefault(0L)
+                Note(build, releaseMessage(entry.optString("body", "")), published, entry.optBoolean("prerelease"))
             }.distinctBy { it.build }.sortedByDescending { it.build }
         }
     }
 
-    /**
-     * What a release changed, in one line, or null if its notes don't say. Asked for once per build:
-     * GitHub only answers so many of these an hour.
-     */
-    suspend fun headline(http: OkHttpClient, release: Release): String? = withContext(Dispatchers.IO) {
-        val key = "headline-${release.app.packageName}"
-        saved.getString(key, null)?.let { if (it.substringBefore('\n') == "${release.build}") return@withContext it.substringAfter('\n').ifEmpty { null } }
-        val request = Request.Builder().url("https://api.github.com/repos/${repoOf(release.app)}/releases/tags/build-${release.build}").build()
-        val line = http.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "Couldn't load release notes" }
-            releaseMessage(org.json.JSONObject(response.body?.string() ?: error("Missing release notes")).optString("body", ""))?.let(NotesMarkdown::headline)
-        }
-        saved.edit().putString(key, "${release.build}\n${line.orEmpty()}").apply()
-        line
-    }
-
     /** The build a release's notes describe, or null if the release shouldn't be listed. */
-    internal fun notedBuild(tag: String, draft: Boolean, prerelease: Boolean, includePrereleases: Boolean): Int? =
-        tag.takeIf { it.matches(Regex("build-[0-9]+")) && !draft && (includePrereleases || !prerelease) }?.let(::buildOf)
+    internal fun notedBuild(tag: String, draft: Boolean): Int? =
+        tag.takeIf { it.matches(Regex("build-[0-9]+")) && !draft }?.let(::buildOf)
 
     /** Just the changes from a release's description, or null if it doesn't list any. */
     internal fun releaseMessage(body: String): String? = body.replace("\r\n", "\n").trim()

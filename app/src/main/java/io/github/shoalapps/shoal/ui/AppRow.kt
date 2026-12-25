@@ -36,7 +36,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -73,6 +72,7 @@ import io.github.shoalapps.shoal.AppState
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.R
 import io.github.shoalapps.shoal.data.Catalog
+import io.github.shoalapps.shoal.data.Changelog
 import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -112,11 +112,12 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                         Text(app.name, localise = false, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, Modifier.padding(start = 2.dp).size(18.dp), tint = quiet)
                     }
-                    val headline = state.headline?.takeIf { state.updateAvailable && it.build == state.latest?.build }
                     when {
-                        headline != null -> Text(headline.text, localise = false, style = MaterialTheme.typography.bodySmall, color = quiet)
-                        state.updateAvailable -> Text(versionLine(state), style = MaterialTheme.typography.bodySmall, color = quiet)
+                        state.updateAvailable -> Text(AppLanguage.text("Build") + " ${state.installed} → ${state.latest?.build}", localise = false, style = MaterialTheme.typography.bodySmall, color = quiet)
                         else -> Text(app.description, style = MaterialTheme.typography.bodySmall, color = quiet)
+                    }
+                    if (!state.updateAvailable && state.installed != null) latestChange(app, state.installed)?.let {
+                        Text("New: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                     if (held) Text("Keeping this version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
@@ -130,10 +131,18 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
                     }, shape = RoundedCornerShape(14.dp)) { Text("Open") }
                 }
             }
+            // What the update brings, before deciding on it. The rest is a tap away.
+            val latest = state.latest
+            if (state.updateAvailable && latest != null && !held && !showNotes) {
+                val changes = Changelog.changes(app, state.installed, latest.build)
+                if (changes.isNotEmpty()) Column(Modifier.padding(top = 10.dp)) {
+                    ChangeList(changes.take(SHOWN_CHANGES))
+                    if (changes.size > SHOWN_CHANGES) TextButton(onClick = { showNotes = true }) { Text("Show ${changes.size - SHOWN_CHANGES} more") }
+                }
+            }
             state.progress?.let { p ->
                 Column(Modifier.padding(top = 12.dp)) {
-                    if (p >= 0f) LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                    else LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    FishBar(progress = p.takeIf { it >= 0f })
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (p >= 0f) "Downloading ${(p * 100).toInt()}%" else "Installing…", style = MaterialTheme.typography.labelMedium)
                         state.download?.let { d ->
@@ -188,6 +197,16 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
     }
 }
 
+private const val SHOWN_CHANGES = 3
+
+/** The main change in the build that's installed, while it's still news. */
+@Composable
+private fun latestChange(app: ShoalApp, installed: Int): String? {
+    val note = Changelog.of(app)?.firstOrNull { it.build == installed } ?: return null
+    val fresh = remember(note) { System.currentTimeMillis() - note.published < 7 * 24 * 60 * 60 * 1000L }
+    return if (fresh) remember(note) { note.message?.let(NotesMarkdown::titles)?.firstOrNull() } else null
+}
+
 private fun versionLine(s: AppState): String = when {
     s.installed == null && s.latest != null -> "Not installed · build ${s.latest.build} available"
     s.installed == null -> "Not installed"
@@ -209,7 +228,7 @@ private fun cuttleIcon(app: ShoalApp): Pair<Int, Int> = when (app) {
  * bubbles rising out of it. Nothing happens if animations are off.
  */
 @Composable
-private fun BubblingIcon(app: ShoalApp) {
+internal fun BubblingIcon(app: ShoalApp) {
     val (tile, cuttlefish) = cuttleIcon(app)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
     val source = remember { MutableInteractionSource() }

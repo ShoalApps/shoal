@@ -3,6 +3,7 @@
 package io.github.shoalapps.shoal.ui
 
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,8 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -34,9 +38,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +59,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.shoalapps.common.ui.LocalisedIcon as Icon
 import io.github.shoalapps.common.ui.LocalisedText as Text
 import io.github.shoalapps.shoal.AppState
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.data.Catalog
+import io.github.shoalapps.shoal.data.Changelog
 import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.NetworkPolicy
 import io.github.shoalapps.shoal.data.ShoalApp
@@ -89,7 +100,7 @@ private sealed interface HomeItem {
 }
 
 @Composable
-fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}) {
+fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by Graph.store.settings.collectAsState()
@@ -99,7 +110,18 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
     var method by remember { mutableStateOf<Installer.Method?>(null) }
     LaunchedEffect(settings.installMethod, shizuku, Graph.methodVersion, methodKey) { method = Installer.pick(context, settings.installMethod) }
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) { Graph.checkIfStale() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // On opening or coming back, then every so often for as long as it's looked at.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                Graph.checkIfStale()
+                delay(5 * 60_000L)
+            }
+        }
+    }
+    val changesSeen by Graph.store.changesSeen.collectAsState()
+    val unseen by remember { derivedStateOf { Changelog.timeline().any { it.second.published > changesSeen } } }
 
     fun stateOf(app: ShoalApp) = Graph.states[app.packageName] ?: AppState()
     val groups = Catalog.apps.groupBy { groupOf(stateOf(it), it.packageName in heldPackages) }
@@ -137,16 +159,28 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Cuttle Apps", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = onAccounts) { Icon(Icons.Rounded.AccountCircle, "Accounts") }
-                    IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text("Cuttle Apps", fontWeight = FontWeight.Bold) },
+                    actions = {
+                        IconButton(onClick = onChanges) {
+                            BadgedBox(badge = { if (unseen) Badge() }) { Icon(Icons.Rounded.NewReleases, "What's new") }
+                        }
+                        IconButton(onClick = onAccounts) { Icon(Icons.Rounded.AccountCircle, "Accounts") }
+                        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }
+                    },
+                )
+                AnimatedVisibility(Graph.checking) { FishBar(Modifier.padding(horizontal = 16.dp), behind = MaterialTheme.colorScheme.surface) }
+            }
         },
     ) { pad ->
-        PullToRefreshBox(isRefreshing = Graph.checking, onRefresh = { scope.launch { Graph.check() } }, modifier = Modifier.padding(top = pad.calculateTopPadding())) {
+        val pull = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = Graph.checking, onRefresh = { scope.launch { Graph.check() } }, state = pull,
+            modifier = Modifier.padding(top = pad.calculateTopPadding()),
+            // Once it's checking, the cuttlefish above says so.
+            indicator = { if (!Graph.checking) PullToRefreshDefaults.Indicator(pull, isRefreshing = false, modifier = Modifier.align(Alignment.TopCenter)) },
+        ) {
             LazyColumn(
                 Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
                 state = listState,
@@ -206,7 +240,7 @@ private fun Status(problem: String?, upToDate: Boolean, autoUpdate: Boolean, sil
                 problem != null -> problem
                 !upToDate || !autoUpdate -> null
                 silent -> "Updates install by themselves."
-                else -> "Looks for updates every day."
+                else -> "Looks for updates every hour."
             }
             line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             LastChecked(Graph.lastCheck)

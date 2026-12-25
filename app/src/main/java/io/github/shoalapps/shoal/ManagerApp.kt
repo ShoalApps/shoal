@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.shoalapps.shoal.data.Catalog
+import io.github.shoalapps.shoal.data.Changelog
 import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.Store
@@ -52,7 +53,7 @@ class ManagerApp : Application() {
             },
         )
         UpdateWorker.schedule(this)
-        Graph.scope.launch(Dispatchers.IO) { Graph.settleAttempts(); Graph.cleanUp() }
+        Graph.scope.launch(Dispatchers.IO) { Changelog.restore(); Graph.settleAttempts(); Graph.cleanUp() }
         Graph.scope.launch { Graph.store.heldPackages.drop(1).collect { Graph.refreshUpdateCount() } }
         Graph.scope.launch { Installer.results.collect { (pkg, outcome) -> Graph.finished(pkg, outcome) } }
         // Shizuku starting, stopping or granting permission changes how installs happen.
@@ -72,11 +73,7 @@ data class AppState(
     val download: Releases.Progress? = null,
     val message: String? = null,
     val messageKind: MessageKind = MessageKind.CHECK,
-    /** What [latest] changed, in one line, once that's known. */
-    val headline: Headline? = null,
 ) {
-    data class Headline(val build: Int, val text: String)
-
 
     /** What a message is about, which decides what "Try again" does. */
     enum class MessageKind { INFO, CHECK, INSTALL, PERMISSION }
@@ -120,7 +117,11 @@ object Graph {
     fun eligible(app: ShoalApp): Boolean = eligibleForUpdate(app.packageName, state(app).updateAvailable, store.heldPackages.value)
 
     fun refreshUpdateCount() {
-        scope.launch { io.github.shoalapps.shoal.widget.recordUpdates(app, Catalog.apps.count { eligible(it) }) }
+        scope.launch {
+            val count = Catalog.apps.count { eligible(it) }
+            if (count == 0) UpdateWorker.clearReady(app)
+            io.github.shoalapps.shoal.widget.recordUpdates(app, count)
+        }
     }
 
     /** Asks GitHub for every app's latest release. */
@@ -177,26 +178,15 @@ object Graph {
                 store.lastCheck = now()
                 lastCheck = store.lastCheck
             }
-            describeUpdates()
-            if (answered) freshUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60_000L
+            // What each new build changed. The list of apps doesn't wait for it.
+            for (a in Catalog.apps) scope.launch { Changelog.tryLoad(a, state(a).latest?.build ?: return@launch) }
+            // Beta and Stable ask GitHub's API, which only answers so often, about builds that are days old anyway.
+            val minutes = if (channel == Channel.NIGHTLY) 5 else 30
+            if (answered) freshUntil = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
             refreshUpdateCount()
             answered
         } finally {
             checking = false
-        }
-    }
-
-    /** Finds a line about each waiting update. Without one, the row shows build numbers instead. */
-    private fun describeUpdates() {
-        for (a in Catalog.apps) {
-            val release = state(a).takeIf { it.updateAvailable }?.latest ?: continue
-            if (state(a).headline?.build == release.build) continue
-            scope.launch {
-                val line = try { Releases.headline(http, release) }
-                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Exception) { null }
-                if (line != null) set(a) { it.copy(headline = AppState.Headline(release.build, line)) }
-            }
         }
     }
 

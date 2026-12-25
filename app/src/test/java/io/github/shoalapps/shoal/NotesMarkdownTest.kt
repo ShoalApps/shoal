@@ -61,10 +61,10 @@ class NotesMarkdownTest {
         listOf("[", "[a](", "**a ", "`", "(", "- ").forEach { NotesMarkdown.parse(it.repeat(50_000)) }
     }
 
-    @Test fun theHeadlineIsTheFirstChangesTitle() {
-        assertEquals("Now with RSS and Lemmy", NotesMarkdown.headline("- **Now with RSS and Lemmy** — Follow any website.\n- **More** — Things."))
-        assertEquals("Follow shoal-common 1.0.6", NotesMarkdown.headline("### Changes\n\n- Follow shoal-common 1.0.6"))
-        assertEquals("Smaller downloads", NotesMarkdown.headline("Smaller downloads"))
-        assertEquals(null, NotesMarkdown.headline(""))
+    @Test fun eachChangeIsOneLine() {
+        assertEquals(listOf("Now with RSS and Lemmy", "More"), NotesMarkdown.titles("- **Now with RSS and Lemmy** — Follow any website.\n- **More** — Things."))
+        assertEquals(listOf("Smaller downloads"), NotesMarkdown.titles("Smaller downloads"))
+        assertEquals(emptyList<String>(), NotesMarkdown.titles("### Changes\n\n- Follow shoal-common 1.0.6"))
+        assertEquals(emptyList<String>(), NotesMarkdown.titles(""))
     }
 }
