@@ -139,7 +139,7 @@ class DownloadTest {
     private fun server(asked: MutableList<String?>, cuts: MutableList<Int>, tag: () -> String = { "\"one\"" }) = OkHttpClient.Builder().addInterceptor { chain ->
         val range = chain.request().header("Range")
         asked += range
-        val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+        val from = range?.removePrefix("bytes=")?.substringBefore('-')?.toInt() ?: 0
         val cut = cuts.removeFirstOrNull()
         val sent = Buffer().writeUtf8(apk.substring(from, if (cut == null) apk.length else from + cut))
         val stream = object : Source {
@@ -203,6 +203,18 @@ class DownloadTest {
         assertEquals(2, dir.root.list()!!.size)
         Releases.forgetPart(dir.root, Catalog.video)
         assertEquals(emptyList<String>(), dir.root.list()!!.toList())
+    }
+
+    @Test fun theSizeComesFromTheFirstByte() = runBlocking {
+        val asked = mutableListOf<String?>()
+        val real = server(asked, mutableListOf())
+        val http = real.newBuilder().apply { interceptors().add(0) { chain ->
+            val answer = chain.proceed(chain.request())
+            if (chain.request().url.toString().endsWith("-x86_64.apk")) answer.newBuilder().code(404).build()
+            else answer.newBuilder().header("Content-Range", "bytes 0-0/12345").build()
+        } }.build()
+        assertEquals(12345L, Releases.size(http, release, "x86_64"))
+        assertEquals(setOf<String?>("bytes=0-0"), asked.toSet())
     }
 
     @Test fun verifiedCachedInstallerWorksWithNetworkDisallowed() = runBlocking {

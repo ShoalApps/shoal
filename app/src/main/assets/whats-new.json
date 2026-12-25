@@ -1,10 +1,6 @@
 [
   {
-    "title": "Add the widget from Settings",
-    "body": "Settings → Background updates → Add the widget puts it on your home screen, where it shows what's ready and can update everything with one tap. Its preview picture now looks like the real thing too."
-  },
-  {
-    "title": "What's new without the repeats",
-    "body": "Each change is listed once, under the build that first had it, instead of again for every build that followed."
+    "title": "See the download size first",
+    "body": "Each app shows how big its update or install is before you start it, for your phone's own processor. The mobile data question says how much it would use."
   }
 ]

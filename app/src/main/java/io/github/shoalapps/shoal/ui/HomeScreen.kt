@@ -3,6 +3,7 @@
 package io.github.shoalapps.shoal.ui
 
 import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,6 +89,9 @@ internal fun groupOf(state: AppState, held: Boolean): HomeGroup = when {
 internal fun sharedProblem(states: List<AppState>): String? =
     states.firstOrNull()?.message?.takeIf { message -> states.all { it.message == message && it.messageKind == AppState.MessageKind.CHECK } }
 
+/** A download that needs a yes to mobile data first. */
+private data class MobileData(val apps: List<ShoalApp>, val start: () -> Unit)
+
 /** Everything the home screen can list, in order. */
 private sealed interface HomeItem {
     val key: String
@@ -152,15 +156,16 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         if (i >= 0) listState.animateScrollToItem(i)
     }
     // What to do once you agree to use mobile data, when Cuttle Apps is set to Wi-Fi only.
-    var askMobileData by remember { mutableStateOf<(() -> Unit)?>(null) }
-    fun download(start: (Boolean) -> Unit) {
-        if (NetworkPolicy.needsMobileData()) askMobileData = { start(true) } else start(false)
+    var askMobileData by remember { mutableStateOf<MobileData?>(null) }
+    fun download(apps: List<ShoalApp>, start: (Boolean) -> Unit) {
+        if (NetworkPolicy.needsMobileData()) askMobileData = MobileData(apps) { start(true) } else start(false)
     }
     LaunchedEffect(updateAsked) {
         if (!updateAsked) return@LaunchedEffect
         // There may be something newer than what the notification or widget knew about.
         Graph.checkIfStale()
-        if (NetworkPolicy.allowed() && Catalog.apps.any(Graph::eligible)) download { Graph.startUpdateAll(it) }
+        val waiting = Catalog.apps.filter(Graph::eligible)
+        if (NetworkPolicy.allowed() && waiting.isNotEmpty()) download(waiting) { Graph.startUpdateAll(it) }
         onUpdateStarted()
     }
 
@@ -197,14 +202,14 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
                 items(items, key = { it.key }, contentType = { it::class }) { item ->
                     when (item) {
                         HomeItem.Method -> MethodCard(settings.installMethod, shizuku, methodKey + Graph.methodVersion) { methodKey++ }
-                        is HomeItem.UpdateAll -> UpdateAllCard(item.count, settings.wifiOnly) { download { Graph.startUpdateAll(it) } }
+                        is HomeItem.UpdateAll -> UpdateAllCard(item.count, settings.wifiOnly) { download(ready) { Graph.startUpdateAll(it) } }
                         is HomeItem.Header -> Text(
                             item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.animateItem().padding(top = 8.dp).semantics { heading() },
                         )
                         is HomeItem.Row -> AppRow(
                             item.app, stateOf(item.app), item.app.packageName == highlight, item.app.packageName in heldPackages,
-                            showMessage = problem == null, onInstall = { download { Graph.startInstall(item.app, it) } }, modifier = Modifier.animateItem(),
+                            showMessage = problem == null, onInstall = { download(listOf(item.app)) { Graph.startInstall(item.app, it) } }, modifier = Modifier.animateItem(),
                         )
                         HomeItem.Status -> Status(problem, ready.isEmpty(), settings.autoUpdate, silent = method != null && method != Installer.Method.STANDARD)
                     }
@@ -213,11 +218,19 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         }
     }
 
-    askMobileData?.let { start ->
+    askMobileData?.let { (apps, start) ->
+        // Only a total when every part of it is known.
+        val sizes = apps.map { Graph.downloadSize(it) }
+        val size = if (sizes.any { it == null }) null else Formatter.formatShortFileSize(context, sizes.sumOf { it ?: 0L })
         AlertDialog(
             onDismissRequest = { askMobileData = null },
             title = { Text("Use mobile data?") },
-            text = { Text("Cuttle Apps is set to download only on Wi-Fi. You can use mobile data just this once.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Cuttle Apps is set to download only on Wi-Fi. You can use mobile data just this once.")
+                    size?.let { Text("Download size: $it") }
+                }
+            },
             confirmButton = { TextButton(onClick = { askMobileData = null; start() }) { Text("Download") } },
             dismissButton = { TextButton(onClick = { askMobileData = null }) { Text("Cancel") } },
         )

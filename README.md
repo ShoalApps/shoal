@@ -13,7 +13,7 @@ their GitHub releases, and keeps itself up to date too.
 - **One tap to update**: the notification and the home-screen widget can both start every update that's ready. Settings → Add the widget puts it on the home screen.
 - **Keep a version**: hold any app on the version it's on while the others update.
 - **Release channels**: Settings → Release channel picks Nightly (every build, the default), Beta (builds out for two days) or Stable (builds out for a week). Mark a GitHub release as a pre-release to keep it off Beta and Stable. A slower channel never downgrades; apps wait until it catches up.
-- **Your data, your say**: downloads wait for Wi-Fi unless you agree to use mobile data, and can be cancelled part-way. If the connection drops, they carry on from where they stopped.
+- **Your data, your say**: each download's size is shown first, and downloads wait for Wi-Fi unless you agree to use mobile data, and can be cancelled part-way. If the connection drops, they carry on from where they stopped.
 - **Update history**: Settings → Update history lists every install, update and failure on the phone, with builds, reasons and which ones the daily check did by itself.
 - **Sign in once**: sign-ins can be shared with the other Cuttle apps on the phone.
 - The other Cuttle apps' **Check for updates** opens Cuttle Apps.

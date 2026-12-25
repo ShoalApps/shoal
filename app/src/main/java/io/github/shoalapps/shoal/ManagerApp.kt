@@ -180,6 +180,7 @@ object Graph {
             }
             // What each new build changed. The list of apps doesn't wait for it.
             for (a in Catalog.apps) scope.launch { Changelog.tryLoad(a, state(a).latest?.build ?: return@launch) }
+            for (a in Catalog.apps) scope.launch { loadSize(a) }
             // Beta and Stable ask GitHub's API, which only answers so often, about builds that are days old anyway.
             val minutes = if (channel == Channel.NIGHTLY) 5 else 30
             if (answered) freshUntil = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
@@ -188,6 +189,21 @@ object Graph {
         } finally {
             checking = false
         }
+    }
+
+    /** Download sizes, by app and build. */
+    private val sizes = mutableStateMapOf<Pair<String, Int>, Long>()
+
+    /** How big an app's latest build is to download, once known. */
+    fun downloadSize(app: ShoalApp): Long? = state(app).latest?.let { sizes[app.packageName to it.build] }
+
+    /** Only for what could be downloaded, and once for each build. */
+    private suspend fun loadSize(app: ShoalApp) {
+        val latest = state(app).latest ?: return
+        if (latest.build <= (state(app).installed ?: 0) || (app.packageName to latest.build) in sizes) return
+        try { Releases.size(http, latest)?.let { sizes[app.packageName to latest.build] = it } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { }
     }
 
     private val installing = java.util.concurrent.ConcurrentHashMap<String, Download>()
