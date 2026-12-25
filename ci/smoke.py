@@ -377,6 +377,16 @@ def main():
     wait("the widget to see it's done", lambda: on_widget("All your apps are up to date"))
     shot("widget_done")
 
+    # Cuttle Apps replacing itself, which closes it. The same build does here.
+    shell("cmd notification cancel_all")
+    install("apks/CuttleApps.apk", "-r")
+    wait("Cuttle Apps to say it was updated", lambda: "Updated Cuttle Apps" in shell("dumpsys notification --noredact"), 40)
+    shell("cmd statusbar expand-notifications")
+    time.sleep(3)
+    shot("updated_itself")
+    tap(wait("that notification", lambda: find("Updated Cuttle Apps")))
+    wait("Cuttle Apps to open from it", lambda: PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity"), 30)
+
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
     shell(f"am force-stop {PKG}")
