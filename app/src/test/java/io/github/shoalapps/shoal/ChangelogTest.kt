@@ -31,6 +31,24 @@ class ChangelogTest {
         assertEquals(listOf("Nine"), Changelog.changesBetween(notes, null, 9))
     }
 
+    @Test fun aChangeIsListedUnderTheBuildThatFirstHadIt() {
+        val again = listOf(
+            Note(4, "- **New** — Only here.\n- **Old** — Said\n  before."),
+            Note(3, "- **Old** — Said before.\n\nThanks for reading."),
+            Note(2, "### Changes\n- **Old** — Said before."),
+            Note(1, "- **Old** — Said before."),
+        )
+        assertEquals(listOf("- **New** — Only here.", "Thanks for reading.", null, "- **Old** — Said before."), Changelog.withoutRepeats(again).map { it.message })
+        // The same title for something else isn't a repeat.
+        val reworded = listOf(Note(2, "- **Smaller touches** — Two."), Note(1, "- **Smaller touches** — One."))
+        assertEquals(reworded, Changelog.withoutRepeats(reworded))
+    }
+
+    @Test fun whatAPreReleaseSaidIsStillSaidToThoseWhoDoNotGetIt() {
+        val notes = listOf(Note(2, "- **Fix** — It works."), Note(1, "- **Fix** — It works.", prerelease = true))
+        assertEquals(notes, Changelog.withoutRepeats(notes))
+    }
+
     @Test fun anUpdateThatDidNotGoInWaitsADayInTheBackground() {
         val hour = 60 * 60 * 1000L
         assertTrue(UpdateWorker.worthTrying(null, 9, 0))
