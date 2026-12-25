@@ -5,6 +5,8 @@ updates an older CuttleNotes with it, then installs CuttleNotes from nothing. An
 
 apks/CuttleApps.apk is what's tried. If older/CuttleApps.apk is there, that's installed first and
 then updated. If apks/debug-tests.apk is there, the instrumented tests run as well.
+
+With "downloads" after it, only leaving and cancelling a download is tried, for other Android versions.
 """
 import re
 import subprocess
@@ -473,5 +475,47 @@ def main():
     note("Everything worked")
 
 
+def downloads():
+    """Leaves a download, looks at its notification, and cancels it there."""
+    install("apks/CuttleApps.apk")
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    open_app()
+    get_home()
+    offered = wait("CuttleTube to be offered", lambda: find("Install", near="CuttleTube"))
+    # Only mobile data can be held back.
+    shell("svc wifi disable")
+    time.sleep(5)
+    tap(offered)
+
+    def under_way():
+        seen = nodes()
+        if button := find("Download", seen=seen):
+            tap(button)
+        return any((match := re.match(r"Downloading (\d+)%", n[0])) and int(match.group(1)) >= 15 for n in seen)
+    wait("part of CuttleTube", under_way, 120)
+    # As good as stopped, so there's time to look at the notification.
+    note("Slower network: " + adb("emu", "network", "speed", "8000").strip())
+    shell("input keyevent HOME")
+    shell("cmd notification cancel_all")
+    time.sleep(4)
+    shot("away")
+    shell("cmd statusbar expand-notifications")
+    time.sleep(6)
+    if button := find("Expand", near="CuttleTube"):
+        tap(button)
+    shot("progress")
+    note("\n".join(line for line in shell(f"dumpsys notification --noredact | grep 'flags=.*' | grep {PKG}").splitlines()[:5]))
+    tap(wait("the Cancel button", lambda: find("Cancel"), 30))
+    wait("the download's service to stop", lambda: "DownloadService" not in shell(f"dumpsys activity services {PKG}"), 20)
+    shell("cmd statusbar collapse")
+    adb("emu", "network", "speed", "full")
+    open_app()
+    wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube"))
+    shot("cancelled")
+    crashes()
+    note("Everything worked")
+
+
 if __name__ == "__main__":
-    main()
+    downloads() if sys.argv[1:] == ["downloads"] else main()

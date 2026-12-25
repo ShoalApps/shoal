@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.MainActivity
@@ -91,13 +92,26 @@ class DownloadService : Service() {
             .setSmallIcon(R.drawable.ic_stat_cuttle)
             .setContentTitle(apps.joinToString { it.name }.ifEmpty { "Cuttle Apps" })
             .setContentText(if (apps.isEmpty()) null else text(apps))
-            .setProgress(100, if (downloading) percent(apps) else 0, !downloading)
+            .apply { if (Build.VERSION.SDK_INT >= 36) live(apps, downloading) else setProgress(100, if (downloading) percent(apps) else 0, !downloading) }
             .apply { if (downloading) addAction(0, AppLanguage.translate("Cancel"), cancel) }
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
+    }
+
+    /** Android 16 keeps this one in view, percentage in the status bar included, with the cuttlefish swimming along it. */
+    private fun NotificationCompat.Builder.live(apps: List<ShoalApp>, downloading: Boolean) {
+        val percent = if (downloading) percent(apps) else 0
+        setStyle(
+            NotificationCompat.ProgressStyle()
+                .setProgress(percent)
+                .setProgressIndeterminate(!downloading)
+                .setProgressTrackerIcon(IconCompat.createWithResource(this@DownloadService, R.drawable.ic_swimming_cuttle)),
+        )
+        setRequestPromotedOngoing(true)
+        if (downloading) setShortCriticalText("$percent%")
     }
 
     /** Android 15 only lets this go on for so long. The download may still finish without it. */

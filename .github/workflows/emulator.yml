@@ -17,6 +17,11 @@ permissions:
 
 jobs:
   emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 16 shows downloads in its own way, so a pull request has a look at that as well.
+        include: ${{ fromJSON(inputs.over-last-release && '[{"api":35,"part":"all","branch":"ci-shots"}]' || '[{"api":35,"part":"all","branch":"ci-shots"},{"api":36,"part":"downloads","branch":"ci-shots-downloads"}]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -52,15 +57,15 @@ jobs:
       - name: Use it on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 ci/smoke.py
+          script: python3 ci/smoke.py ${{ matrix.part }}
 
-      - name: Save screenshots to the ci-shots branch
+      - name: Save screenshots to a branch
         if: always()
         # A pull request from a fork isn't allowed to, which says nothing about the app.
         continue-on-error: true
@@ -69,7 +74,7 @@ jobs:
           git init -q
           git config user.name "ci"
           git config user.email "ci@users.noreply.github.com"
-          git checkout -q -b ci-shots
+          git checkout -q -b ${{ matrix.branch }}
           git add -A
           git commit -qm "Emulator run ${{ github.run_id }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-shots
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.branch }}
