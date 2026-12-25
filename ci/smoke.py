@@ -265,9 +265,13 @@ def main():
 
     # Stopped part-way and opened again, it carries on from there. (Nothing can be read while the bar moves.)
     def percent():
-        for n in nodes():
+        seen = nodes()
+        for n in seen:
             if match := re.match(r"Downloading (\d+)%", n[0]):
                 return int(match.group(1))
+        # The emulator is sometimes on its mobile connection, which Cuttle Apps asks about first.
+        if button := find("Download", seen=seen):
+            tap(button)
         return None
 
     def far_enough():
