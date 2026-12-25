@@ -85,35 +85,14 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (apps.size == 1) changes[apps[0]].orEmpty().take(6)
         else apps.mapNotNull { app -> changes[app]?.firstOrNull()?.let { "${app.name}: $it" } }
 
-    private fun notify(id: Int, title: String, lines: List<String>, opens: String?, button: String? = null) {
-        val ctx = applicationContext
-        if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val intent = Intent(ctx, MainActivity::class.java)
-        if (opens != null) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(opens))
-        val open = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val update = button?.let {
-            val start = Intent(ctx, MainActivity::class.java).setAction(MainActivity.ACTION_UPDATE_ALL)
-            NotificationCompat.Action(R.drawable.ic_w_update, AppLanguage.translate(it), PendingIntent.getActivity(ctx, id, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        }
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_cuttle)
-            .setContentTitle(AppLanguage.translate(title))
-            .apply {
-                update?.let(::addAction)
-                lines.firstOrNull()?.let { setContentText(it) }
-                if (lines.size > 1) setStyle(NotificationCompat.InboxStyle().also { style -> lines.forEach(style::addLine) })
-            }
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        NotificationManagerCompat.from(ctx).notify(id, n)
-    }
+    private fun notify(id: Int, title: String, lines: List<String>, opens: String?, button: String? = null) = notify(applicationContext, id, title, lines, opens, button)
 
     companion object {
         const val CHANNEL = "updates"
         private const val READY = 1
         private const val UPDATED = 2
         private const val FAILED = 3
+        internal const val UPDATED_ITSELF = 4
         private const val DAY = 24 * 60 * 60 * 1000L
 
         /** An update that didn't go in is left alone for a day, rather than tried again every hour. */
@@ -122,6 +101,29 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         /** Takes away the "has an update" notification once nothing is waiting. */
         fun clearReady(context: Context) = NotificationManagerCompat.from(context).cancel(READY)
+
+        internal fun notify(ctx: Context, id: Int, title: String, lines: List<String>, opens: String?, button: String? = null) {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            val intent = Intent(ctx, MainActivity::class.java)
+            if (opens != null) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(opens))
+            val open = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val update = button?.let {
+                val start = Intent(ctx, MainActivity::class.java).setAction(MainActivity.ACTION_UPDATE_ALL)
+                NotificationCompat.Action(R.drawable.ic_w_update, AppLanguage.translate(it), PendingIntent.getActivity(ctx, id, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
+            val n = NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_cuttle)
+                .setContentTitle(AppLanguage.translate(title))
+                .apply {
+                    update?.let(::addAction)
+                    lines.firstOrNull()?.let { setContentText(it) }
+                    if (lines.size > 1) setStyle(NotificationCompat.InboxStyle().also { style -> lines.forEach(style::addLine) })
+                }
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            NotificationManagerCompat.from(ctx).notify(id, n)
+        }
 
         fun schedule(context: Context) {
             // Any connection will do to look; "Only on Wi-Fi" holds back the downloads themselves.

@@ -69,6 +69,11 @@ class Store(context: Context) {
     fun setBackgroundTry(packageName: String, build: Int, time: Long) =
         prefs.edit().putInt("tried-build-$packageName", build).putLong("tried-time-$packageName", time).apply()
 
+    /** The Cuttle Apps build whose arrival was last dealt with; 0 before the first. */
+    var ownBuild: Int
+        get() = prefs.getInt("ownBuild", 0)
+        set(value) = prefs.edit().putInt("ownBuild", value).apply()
+
     /** When the newest change you've seen on What's new was published. */
     private val _changesSeen = MutableStateFlow(prefs.getLong("changesSeen", 0))
     val changesSeen: StateFlow<Long> = _changesSeen
