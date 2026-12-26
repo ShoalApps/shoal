@@ -1,0 +1,14 @@
+
+io.github.shoalapps.shoal.ReleaseFeedOnAndroidTest:.
+io.github.shoalapps.shoal.SupportCardTest:.
+io.github.shoalapps.shoal.VerifyTest:...
+
+Time: 9.49
+
+OK (5 tests)
+
+
+
+CuttleNotes: 40 -> 48, after Android asked
+CuttleNotes: 40 -> 48, without Android asking
+CuttleNotes: None -> 48, after Android asked
