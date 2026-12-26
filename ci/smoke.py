@@ -785,7 +785,7 @@ def old():
     wait("CuttleNotes to be offered", lambda: find("Install", near="CuttleNotes"))
     time.sleep(3)
     shot("home")
-    for host, words in (("history", "Update history"), ("accounts", "YouTube"), ("changes", "Search every change"), ("checkup", "Check again"), ("settings", "Install with")):
+    for host, words in (("history", "Update history"), ("accounts", "YouTube"), ("changes", "Search every change"), ("checkup", "Check again")):
         shell(f"am force-stop {PKG}")
         open_app("-a android.intent.action.VIEW", f"-d shoal://{host}")
         wait(host, lambda: any(n[0].startswith(words) for n in nodes()))
@@ -794,6 +794,15 @@ def old():
         crashes()
     shell(f"am force-stop {PKG}")
     open_app()
+    tap(wait("the settings button", lambda: find("Settings")))
+    wait("Settings", lambda: any(n[0].startswith("Install with") for n in nodes()))
+    shot("settings")
+    for _ in range(4):
+        shell("input swipe 540 1700 540 700 400")
+        time.sleep(1)
+    shot("settings_end")
+    crashes()
+    shell("input keyevent BACK")
     tap(wait("CuttleNotes in the list", lambda: next((n for n in nodes() if n[0].startswith("CuttleNotes")), None)))
     wait("CuttleNotes' page", lambda: find("Version"))
     time.sleep(2)
