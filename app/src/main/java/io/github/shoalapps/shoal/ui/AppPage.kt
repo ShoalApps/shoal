@@ -8,26 +8,17 @@ import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -50,17 +41,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.shoalapps.common.expressive.SettingsLink
 import io.github.shoalapps.common.expressive.SettingsToggle
 import io.github.shoalapps.common.expressive.settingsGroup
@@ -69,19 +54,9 @@ import io.github.shoalapps.common.ui.LocalisedText as Text
 import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.AppState
 import io.github.shoalapps.shoal.Graph
-import io.github.shoalapps.shoal.R
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.ShoalApp
 import java.io.File
-
-/** Pictures of each app, kept in Cuttle Apps so they show offline. */
-private fun pictures(app: ShoalApp): List<Int> = when (app) {
-    Catalog.reminders -> listOf(R.drawable.shot_cuttlenotes_1, R.drawable.shot_cuttlenotes_2, R.drawable.shot_cuttlenotes_3)
-    Catalog.video -> listOf(R.drawable.shot_cuttletube_1, R.drawable.shot_cuttletube_2)
-    Catalog.social -> listOf(R.drawable.shot_cuttlefeed_1)
-    Catalog.manager -> listOf(R.drawable.shot_cuttleapps_1, R.drawable.shot_cuttleapps_2)
-    else -> emptyList()
-}
 
 /** Everything about one app: what it is, how it looks, what changed, and all you can do with it. */
 @Composable
@@ -93,8 +68,6 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
     val busy = state.progress != null
     val download = rememberDownloader()
     val install = { download(listOf(app)) { Graph.startInstall(app, it) } }
-    val shots = pictures(app)
-    var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { Graph.checkIfStale() }
     fun open(intent: Intent) = runCatching { context.startActivity(intent) }
@@ -133,16 +106,7 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
                 }
             }
             item(key = "facts") { Facts(app, state) }
-            if (shots.isNotEmpty()) item(key = "pictures") {
-                LazyRow(Modifier.padding(top = 20.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(shots) { i, shot ->
-                        Image(
-                            painterResource(shot), AppLanguage.text("Picture ${i + 1} of ${app.name}"),
-                            Modifier.height(360.dp).clip(RoundedCornerShape(20.dp)).clickable { viewing = i }, contentScale = ContentScale.FillHeight,
-                        )
-                    }
-                }
-            }
+            item(key = "pictures") { PictureRow(app, Modifier.padding(top = 20.dp)) }
             item(key = "new") {
                 Column(Modifier.padding(horizontal = 16.dp).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("What's new", Modifier.padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -165,7 +129,6 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
         }
     }
     if (sharing) ShareSheet(app) { sharing = false }
-    viewing?.let { first -> PictureViewer(app, shots, first) { viewing = null } }
 }
 
 /** The app's version, size and age, side by side. */
@@ -200,16 +163,3 @@ private fun onPhone(context: Context, app: ShoalApp): Pair<Long, Long>? = runCat
     val info = context.packageManager.getPackageInfo(app.packageName, 0)
     File(info.applicationInfo!!.sourceDir).length() to info.lastUpdateTime
 }.getOrNull()
-
-/** The pictures filling the screen, to swipe between. A tap closes them. */
-@Composable
-private fun PictureViewer(app: ShoalApp, shots: List<Int>, first: Int, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val pager = rememberPagerState(first) { shots.size }
-        HorizontalPager(pager, Modifier.fillMaxSize().background(Color.Black.copy(alpha = .9f))) { i ->
-            Box(Modifier.fillMaxSize().clickable(onClickLabel = AppLanguage.text("Close"), onClick = onClose).padding(vertical = 32.dp, horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                Image(painterResource(shots[i]), AppLanguage.text("Picture ${i + 1} of ${app.name}"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            }
-        }
-    }
-}

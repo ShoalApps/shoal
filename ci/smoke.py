@@ -309,7 +309,14 @@ def main():
     shell("input keyevent BACK")
     time.sleep(1.5)
     tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
+    time.sleep(1)
     shot("picture")
+    # Two quick taps make it larger, and leave it open.
+    shell("input tap 540 1200; input tap 540 1200")
+    time.sleep(1.5)
+    shot("picture_larger")
+    if not any(n[0] == "Picture 1 of CuttleNotes" for n in nodes()):
+        fail("tapping a picture twice closed it")
     shell("input keyevent BACK")
     time.sleep(1)
     scroll_to("Uninstall")
@@ -357,6 +364,7 @@ def main():
     shot("icon_gliding")
     shell("settings put global animator_duration_scale 0")
     wait("CuttleTube's page", lambda: find("Version"))
+    shot("cuttletube_page")
     shell("input keyevent BACK")
     wait("the list of apps again", lambda: find("Settings"))
 

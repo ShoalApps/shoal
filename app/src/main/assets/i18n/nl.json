@@ -267,5 +267,17 @@
   "Android confirms each install. On Android 12 and later, apps installed from here can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root.": "Android bevestigt elke installatie. Vanaf Android 12 kunnen apps die hier zijn geïnstalleerd zonder vragen worden bijgewerkt. Gebruik voor volledig stille updates Shevery (Shizuku in Material 3-stijl) of root.",
   "Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.": "Vanaf Android 12 mag Cuttle Apps apps die het heeft geïnstalleerd zonder vragen bijwerken. Sommige updates vragen nog één tik, tenzij je Shevery, Shizuku of root gebruikt.",
   "Moving to a slower channel doesn't go back a version. Apps update again once the channel catches up.": "Een langzamer kanaal zet geen versie terug. Apps worden weer bijgewerkt zodra het kanaal ze heeft ingehaald.",
-  "Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.": "Handig als herinneringen of meldingen van een app te laat komen. Open de pagina, zoek Batterij en kies Onbeperkt."
+  "Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.": "Handig als herinneringen of meldingen van een app te laat komen. Open de pagina, zoek Batterij en kies Onbeperkt.",
+  "Your notes, side by side": "Je notities naast elkaar",
+  "Plain Markdown files you keep": "Gewone Markdown-bestanden, van jou",
+  "See how your notes join up": "Zie hoe je notities samenhangen",
+  "Watch without the sponsors": "Kijk zonder de sponsors",
+  "A feed just for learning": "Een feed alleen om te leren",
+  "Choose what gets skipped": "Kies wat wordt overgeslagen",
+  "Save whole playlists to your phone": "Bewaar hele afspeellijsten op je telefoon",
+  "Bluesky, RSS and X in one place": "Bluesky, RSS en X op één plek",
+  "Every update in one tap": "Elke update met één tik",
+  "Updates on your home screen": "Updates op je startscherm",
+  "See what changed in every app": "Zie wat er in elke app is veranderd",
+  "Pick your apps and go": "Kies je apps en klaar"
 }

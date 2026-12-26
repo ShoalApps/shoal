@@ -267,5 +267,17 @@
   "Android confirms each install. On Android 12 and later, apps installed from here can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root.": "Android potwierdza każdą instalację. Od Androida 12 aplikacje zainstalowane stąd mogą aktualizować się bez pytania. Aby aktualizacje były całkiem ciche, użyj Shevery (Shizuku w stylu Material 3) lub roota.",
   "Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.": "Od Androida 12 Cuttle Apps może bez pytania aktualizować aplikacje, które zainstalował. Niektóre aktualizacje nadal wymagają dotknięcia, chyba że używasz Shevery, Shizuku lub roota.",
   "Moving to a slower channel doesn't go back a version. Apps update again once the channel catches up.": "Przejście na wolniejszy kanał nie cofa wersji. Aplikacje zaktualizują się znowu, gdy kanał je dogoni.",
-  "Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.": "Warto, jeśli przypomnienia lub powiadomienia aplikacji się spóźniają. Otwórz jej stronę, znajdź Baterię i wybierz Bez ograniczeń."
+  "Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.": "Warto, jeśli przypomnienia lub powiadomienia aplikacji się spóźniają. Otwórz jej stronę, znajdź Baterię i wybierz Bez ograniczeń.",
+  "Your notes, side by side": "Twoje notatki obok siebie",
+  "Plain Markdown files you keep": "Zwykłe pliki Markdown, które są twoje",
+  "See how your notes join up": "Zobacz, jak łączą się twoje notatki",
+  "Watch without the sponsors": "Oglądaj bez sponsorów",
+  "A feed just for learning": "Kanał tylko do nauki",
+  "Choose what gets skipped": "Wybierz, co pomijać",
+  "Save whole playlists to your phone": "Zapisuj całe playlisty na telefonie",
+  "Bluesky, RSS and X in one place": "Bluesky, RSS i X w jednym miejscu",
+  "Every update in one tap": "Każda aktualizacja jednym dotknięciem",
+  "Updates on your home screen": "Aktualizacje na ekranie głównym",
+  "See what changed in every app": "Zobacz, co się zmieniło w każdej aplikacji",
+  "Pick your apps and go": "Wybierz aplikacje i gotowe"
 }
