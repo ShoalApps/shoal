@@ -51,6 +51,7 @@ import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.UpdateWorker
 import io.github.shoalapps.shoal.widget.ShoalWidgetReceiver
+import io.github.shoalapps.shoal.widget.UpdateTile
 import androidx.compose.material.icons.rounded.Favorite
 import io.github.shoalapps.common.ui.SupportCard
 import io.github.shoalapps.shoal.AppLanguage
@@ -115,6 +116,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
             group("Background updates") {
                 row { sh -> Link("Set up Cuttle Apps", "Battery, background updates and permissions", sh) { onSetup() } }
                 if (canAddWidget) row { sh -> Link("Add the widget", "See and start updates from your home screen", sh) { addWidget(context) } }
+                if (UpdateTile.canAdd) row { sh -> Link("Add the Quick Settings tile", "Lights up when there are updates, and starts them with a tap", sh) { UpdateTile.add(context) } }
                 row { sh -> Link("Update history", "Installs, updates and failures", sh) { onHistory() } }
                 row { sh ->
                     Toggle("Update automatically", "Check every hour; install silently with Shevery (or Shizuku) or root, otherwise notify", s.autoUpdate, sh) { v ->

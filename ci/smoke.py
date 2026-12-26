@@ -449,6 +449,23 @@ def main():
     wait("the widget to see it's done", lambda: on_widget("All your apps are up to date"))
     shot("widget_done")
 
+    # The Quick Settings tile, which starts the update.
+    tile = f"{PKG}/.widget.UpdateTile"
+    adb("uninstall", NOTES)
+    install("older/Squill.apk", "-i", PKG)
+    before = build_of(NOTES)
+    shell(f"cmd statusbar add-tile {tile}")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    wait("an update for the tile", lambda: find("Update", near="CuttleNotes"))
+    shell("input keyevent HOME")
+    shell("cmd statusbar expand-settings")
+    time.sleep(4)
+    shot("tile")
+    wait("the tile to show the update", lambda: any("1 update ready" in n[0] for n in nodes()), 30)
+    shell(f"cmd statusbar click-tile {tile}")
+    finish_install("Update", before)
+
     # Cuttle Apps replacing itself, which closes it. The same build does here.
     shell("cmd notification cancel_all")
     install("apks/CuttleApps.apk", "-r")

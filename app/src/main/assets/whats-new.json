@@ -1,14 +1,6 @@
 [
   {
-    "title": "A cuttlefish at sea",
-    "body": "The top of the home screen now says how things stand: whether your apps are up to date, when that was checked, and one button for every update. Touch the water to send the cuttlefish on a lap."
-  },
-  {
-    "title": "The cuttlefish swims in your notifications",
-    "body": "On Android 16, a download's notification has the cuttlefish swimming along its bar."
-  },
-  {
-    "title": "What's new, whatever your network",
-    "body": "Release notes now load when GitHub has had too many questions from your mobile network. They used to say they couldn't be loaded."
+    "title": "A tile in Quick Settings",
+    "body": "Swipe down from the top of the screen and the cuttlefish tile lights up when there are updates. Tap it to start them. Add it from Settings → Add the Quick Settings tile."
   }
 ]
