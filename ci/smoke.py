@@ -637,6 +637,11 @@ def main():
     tap(find("設定"))
     time.sleep(2)
     shot("japanese_settings")
+    shell(f"am force-stop {PKG}")
+    open_app("-a android.intent.action.VIEW", "-d shoal://checkup")
+    wait("the check-up in Japanese", lambda: find("GitHub は応答しています"))
+    time.sleep(2)
+    shot("japanese_checkup")
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
     # What keeps updates away is said on the home screen, until it's put aside.
