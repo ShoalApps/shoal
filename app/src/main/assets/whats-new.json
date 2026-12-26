@@ -1,6 +1,10 @@
 [
   {
-    "title": "New pictures on the app pages",
-    "body": "Each app's page shows what it can do on cards in its own colour, with new pictures of CuttleTube and Cuttle Apps. Tap one to fill the screen, then pinch or tap twice to look closer."
+    "title": "Choose your icon",
+    "body": "Cuttle Apps' icon now comes in seven colours, from Reef to Deep sea. Pick yours in Settings, under Appearance."
+  },
+  {
+    "title": "Installs wait for you",
+    "body": "If you leave while Android is asking about an install, a notification now leads you back to it."
   }
 ]

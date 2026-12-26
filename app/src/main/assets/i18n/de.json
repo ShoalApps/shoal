@@ -280,5 +280,14 @@
   "Every update in one tap": "Jedes Update mit einem Tipp",
   "Updates on your home screen": "Updates auf deinem Startbildschirm",
   "See what changed in every app": "Sieh, was sich in jeder App geändert hat",
-  "Pick your apps and go": "Apps auswählen und los"
+  "Pick your apps and go": "Apps auswählen und los",
+  "App icon": "App-Symbol",
+  "Changes once you leave Cuttle Apps. Some home screens move it.": "Ändert sich, sobald du Cuttle Apps verlässt. Manche Startbildschirme verschieben es.",
+  "Reef": "Riff",
+  "Ocean": "Ozean",
+  "Coral": "Koralle",
+  "Urchin": "Seeigel",
+  "Anemone": "Anemone",
+  "Kelp": "Kelp",
+  "Deep sea": "Tiefsee"
 }

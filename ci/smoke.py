@@ -541,6 +541,30 @@ def main():
     shot("german_settings")
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
+    # Another colour of the icon, which changes after leaving, then the first one again.
+    def launcher_icons():
+        found = shell(f"cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}")
+        return re.findall(rf"{re.escape(PKG)}/\.(\w+)", found)
+    for label, alias in (("Deep sea", "IconDeep"), ("Reef", "MainActivity")):
+        # By the activity's own name, as the icon it's usually opened with may be off.
+        shell(f"am start -W -n {PKG}/.CuttleActivity -a android.intent.action.VIEW -d shoal://history")
+        time.sleep(3)
+        shell("input keyevent BACK")
+        time.sleep(1.5)
+        # A little further, so it isn't under the navigation bar.
+        scroll_to(label)
+        shell("input swipe 540 1400 540 1000 400")
+        time.sleep(1.5)
+        tap(scroll_to(label))
+        shot("icons")
+        if launcher_icons() == [alias]:
+            fail("the icon changed before leaving")
+        shell("input keyevent HOME")
+        wait(f"only the {label} icon", lambda: launcher_icons() == [alias], 20)
+        time.sleep(4)
+        shot("icon_changed")
+        crashes()
+
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
     shell(f"am force-stop {PKG}")

@@ -17,7 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.Graph
-import io.github.shoalapps.shoal.MainActivity
+import io.github.shoalapps.shoal.CuttleActivity
 import io.github.shoalapps.shoal.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -86,7 +86,7 @@ class DownloadService : Service() {
 
     private fun notification(apps: List<ShoalApp>): Notification {
         val downloading = apps.any { (Graph.states[it.packageName]?.progress ?: -1f) >= 0f }
-        val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, ID, Intent(this, CuttleActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val cancel = PendingIntent.getService(this, ID, Intent(this, DownloadService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_cuttle)

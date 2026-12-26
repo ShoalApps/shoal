@@ -130,7 +130,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
     }
     var shown by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(highlight) {
-        // Opened from another app's "Check for updates": bring that app into view, once (MainActivity checks).
+        // Opened from another app's "Check for updates": bring that app into view, once (CuttleActivity checks).
         if (highlight == shown) return@LaunchedEffect
         shown = highlight
         val i = items.indexOfFirst { it.key == highlight }

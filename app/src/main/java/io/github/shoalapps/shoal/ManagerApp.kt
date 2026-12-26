@@ -337,6 +337,7 @@ object Graph {
 
     internal fun finished(pkg: String, outcome: Installer.Outcome) {
         val app = Catalog.of(pkg) ?: return
+        if (outcome !is Installer.Outcome.WaitingForYou) asked.remove(pkg)
         if (outcome !is Installer.Outcome.WaitingForYou && questions.remove(pkg) != null && questions.isEmpty()) UpdateWorker.clearQuestion(this.app)
         when (outcome) {
             // Already noted by willWait; Android may even have answered by now.
@@ -376,13 +377,35 @@ object Graph {
     /** Android's questions about installs that got that far while Cuttle Apps wasn't on screen, by package. */
     private val questions = java.util.concurrent.ConcurrentHashMap<String, android.content.Intent>()
 
+    /** Android's questions opened over Cuttle Apps and not answered yet, by package. */
+    private val asked = java.util.concurrent.ConcurrentHashMap<String, android.content.Intent>()
+
     /** Android won't open its question over another app, so a notification leads back to it. Returns whether that was needed. */
     internal fun askLater(pkg: String, question: android.content.Intent): Boolean {
         val app = Catalog.of(pkg) ?: return false
-        if (visible) return false
+        if (visible) {
+            asked[pkg] = question
+            return false
+        }
         questions[pkg] = question
         UpdateWorker.announceQuestion(this.app, questions.keys.mapNotNull(Catalog::of).ifEmpty { listOf(app) })
         return true
+    }
+
+    /**
+     * Left with Android's question still open, or before it could show: a notification leads back to it.
+     * The question itself only covers Cuttle Apps, so this isn't called when it opens.
+     */
+    fun left() {
+        // Without this permission, it's Android's settings that are open, on the way to the question.
+        if (asked.isEmpty() || !app.packageManager.canRequestPackageInstalls()) return
+        if (!app.getSystemService(android.os.PowerManager::class.java).isInteractive) return
+        scope.launch {
+            // One just answered is soon installed.
+            kotlinx.coroutines.delay(3_000)
+            if (visible) return@launch
+            for ((pkg, question) in asked.toMap()) if (asked.remove(pkg) != null && waiting.containsKey(pkg)) askLater(pkg, question)
+        }
     }
 
     /** Installs Cuttle Apps gave up on itself. Android reports those as cancelled, which isn't news. */
@@ -411,7 +434,10 @@ object Graph {
         questions.keys.firstOrNull()?.let { pkg ->
             val question = questions.remove(pkg)
             if (questions.isEmpty()) UpdateWorker.clearQuestion(app)
-            if (question != null && runCatching { app.startActivity(question) }.isSuccess) return
+            if (question != null && runCatching { app.startActivity(question) }.isSuccess) {
+                asked[pkg] = question
+                return
+            }
         }
         if (waiting.isEmpty()) return
         val visit = visits
@@ -426,6 +452,7 @@ object Graph {
                 val app = Catalog.of(pkg) ?: continue
                 abandon(session)
                 waiting.remove(pkg)
+                asked.remove(pkg)
                 if (state(app).progress != null) {
                     recordFailure(app, "The install didn't finish")
                     set(app) {
