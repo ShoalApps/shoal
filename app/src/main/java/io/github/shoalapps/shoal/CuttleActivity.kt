@@ -152,6 +152,7 @@ class CuttleActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) Graph.left()
         if (IconChoice.picked != null && !isChangingConfigurations) Graph.scope.launch(Dispatchers.IO) { IconChoice.apply(applicationContext) }
     }
 
