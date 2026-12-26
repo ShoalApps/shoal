@@ -1,6 +1,6 @@
 [
   {
-    "title": "Updates never interrupt you",
-    "body": "An update that installs by itself now waits until you've stopped using the app, so a video, a song or a note isn't cut off. It's downloaded already and goes in soon after. If an app is always in use, you get a notification after a day."
+    "title": "Report a problem",
+    "body": "Every app's page can now report a problem or suggest an idea. It opens GitHub's form with the app, its build, your Android version and your phone already filled in, and nothing is sent until you send it."
   }
 ]

@@ -326,7 +326,13 @@ def main():
     time.sleep(1)
     scroll_to("Uninstall")
     shot("app_page_end")
-    shell("input keyevent BACK")
+    # A problem goes to GitHub's form, in the browser.
+    tap(wait("a way to report a problem", lambda: find("Report a problem")))
+    wait("the browser with GitHub", lambda: "dat=https://github.com" in shell("logcat -d -s ActivityTaskManager")
+         and "com.android.chrome" in shell("dumpsys activity activities | grep -m1 topResumedActivity"))
+    shell("am force-stop com.android.chrome")
+    shell(f"am force-stop {PKG}")
+    open_app()
     wait("the list of apps again", lambda: find("Settings"))
 
     adb("uninstall", NOTES)

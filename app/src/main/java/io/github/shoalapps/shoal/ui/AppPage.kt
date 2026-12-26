@@ -5,6 +5,7 @@ package io.github.shoalapps.shoal.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -55,6 +56,7 @@ import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.AppState
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.shoal.data.Catalog
+import io.github.shoalapps.shoal.data.Feedback
 import io.github.shoalapps.shoal.data.ShoalApp
 import java.io.File
 
@@ -120,6 +122,13 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
                     val warning = if (app == Catalog.manager) "Keeping Cuttle Apps on this version means it won't get fixes." else "Updates wait until you turn this off or tap Update here"
                     SettingsToggle("Keep this version", warning, held, sh) { Graph.store.setHeld(app.packageName, it) }
                 }
+                row { sh ->
+                    SettingsLink("Report a problem", "Starts a GitHub issue with your phone and versions filled in", sh) {
+                        val failure = Feedback.lastFailure(app, Graph.store.history.value)
+                        open(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.problem(app, state.installed, Build.VERSION.RELEASE, Feedback.phone(Build.MANUFACTURER, Build.MODEL), failure))))
+                    }
+                }
+                row { sh -> SettingsLink("Suggest an idea", "Something new, or a better way to do something", sh) { open(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.idea(app)))) } }
                 row { sh -> SettingsLink("Source code", "See how it's made on GitHub", sh) { open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${app.repo}"))) } }
                 if (state.installed != null) {
                     row { sh -> SettingsLink("App info", "Permissions, storage and notifications in Android's settings", sh) { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}"))) } }

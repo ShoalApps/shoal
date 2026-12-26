@@ -177,5 +177,9 @@
   "Not now": "Şimdi değil",
   "Android blocks Cuttle Apps in the background": "Android, Cuttle Apps'i arka planda engelliyor",
   "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Saatlik denetim çalışamıyor. Android'in Cuttle Apps ayarlarında Pil'i bulun ve Kısıtlanmamış'ı seçin.",
-  "Updates by itself once you're not using it": "Kullanmadığınızda kendiliğinden güncellenir"
+  "Updates by itself once you're not using it": "Kullanmadığınızda kendiliğinden güncellenir",
+  "Report a problem": "Sorun bildir",
+  "Starts a GitHub issue with your phone and versions filled in": "Telefonunuz ve sürümler doldurulmuş bir GitHub kaydı başlatır",
+  "Suggest an idea": "Fikir öner",
+  "Something new, or a better way to do something": "Yeni bir şey ya da bir şeyi yapmanın daha iyi bir yolu"
 }
