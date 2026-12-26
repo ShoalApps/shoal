@@ -342,5 +342,6 @@
   "See what to do": "Scopri cosa fare",
   "Not now": "Non ora",
   "Android blocks Cuttle Apps in the background": "Android blocca Cuttle Apps in background",
-  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Il controllo orario non può essere eseguito. Nelle impostazioni Android di Cuttle Apps, trova Batteria e scegli Senza restrizioni."
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Il controllo orario non può essere eseguito. Nelle impostazioni Android di Cuttle Apps, trova Batteria e scegli Senza restrizioni.",
+  "Updates by itself once you're not using it": "Si aggiorna da sola quando non la usi"
 }

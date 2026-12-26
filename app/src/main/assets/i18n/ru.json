@@ -176,5 +176,6 @@
   "See what to do": "Что можно сделать",
   "Not now": "Не сейчас",
   "Android blocks Cuttle Apps in the background": "Android блокирует Cuttle Apps в фоне",
-  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Ежечасная проверка не может работать. В настройках Android для Cuttle Apps найдите «Батарея» и выберите «Без ограничений»."
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Ежечасная проверка не может работать. В настройках Android для Cuttle Apps найдите «Батарея» и выберите «Без ограничений».",
+  "Updates by itself once you're not using it": "Обновится само, когда вы не будете им пользоваться"
 }

@@ -345,5 +345,6 @@
   "See what to do": "Lösung ansehen",
   "Not now": "Nicht jetzt",
   "Android blocks Cuttle Apps in the background": "Android blockiert Cuttle Apps im Hintergrund",
-  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Die stündliche Prüfung kann nicht laufen. Öffne in Androids Einstellungen für Cuttle Apps den Punkt Akku und wähle „Uneingeschränkt“."
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Die stündliche Prüfung kann nicht laufen. Öffne in Androids Einstellungen für Cuttle Apps den Punkt Akku und wähle „Uneingeschränkt“.",
+  "Updates by itself once you're not using it": "Wird von selbst aktualisiert, sobald du sie nicht benutzt"
 }

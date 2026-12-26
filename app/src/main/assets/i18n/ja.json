@@ -176,5 +176,6 @@
   "See what to do": "対処方法を見る",
   "Not now": "後で",
   "Android blocks Cuttle Apps in the background": "Android がバックグラウンドの Cuttle Apps をブロックしています",
-  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "1時間ごとの確認を実行できません。Android の Cuttle Apps の設定で「バッテリー」を開き、「制限なし」を選んでください。"
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "1時間ごとの確認を実行できません。Android の Cuttle Apps の設定で「バッテリー」を開き、「制限なし」を選んでください。",
+  "Updates by itself once you're not using it": "使用していないときに自動で更新されます"
 }

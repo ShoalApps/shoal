@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.Changelog
 import io.github.shoalapps.shoal.data.DownloadService
+import io.github.shoalapps.shoal.data.InUse
 import io.github.shoalapps.shoal.data.Installer
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.Store
@@ -279,6 +280,7 @@ object Graph {
     suspend fun install(app: ShoalApp, background: Boolean = false, mobileData: Boolean = false) {
         val pkg = app.packageName
         val download = Download()
+        heldBack -= pkg
         if (waiting.containsKey(pkg) || installing.putIfAbsent(pkg, download) != null) return
         try {
             // A job of its own, so cancelling one app doesn't stop the rest of "Update all".
@@ -296,6 +298,9 @@ object Graph {
             installing.remove(pkg)
         }
     }
+
+    /** Apps whose last update by itself found them in use. It's downloaded, and goes in later. */
+    internal val heldBack: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     private suspend fun installNow(app: ShoalApp, background: Boolean, mobileData: Boolean, download: Download) {
         val release = state(app).latest ?: runCatching { Releases.latest(http, app) }.getOrNull()
@@ -317,6 +322,13 @@ object Graph {
             // A cancelled download fails with a network error, or simply stops.
             currentCoroutineContext().ensureActive()
             Result.failure(e)
+        }
+        currentCoroutineContext().ensureActive()
+        if (background && downloaded.isSuccess && InUse.check(this.app, app)) {
+            android.util.Log.i("CuttleApps", "${app.name} is in use, so its update waits")
+            store.postpone(app.packageName, release.build, now())
+            heldBack += app.packageName
+            return
         }
         currentCoroutineContext().ensureActive()
         // From here Android may already be installing it, so the result is always seen through.
@@ -347,6 +359,7 @@ object Graph {
                 val installed = Releases.installedBuild(this.app, app)
                 store.record(UpdateHistory.success(app, store.attempts[pkg], installed, now()))
                 store.setAttempt(pkg, null)
+                store.forgetPostponed(pkg)
                 set(app) { it.copy(progress = null, download = null, message = null, installed = installed) }
                 refreshUpdateCount()
                 this.app.cacheDir.listFiles { f -> f.name.startsWith("$pkg-") }?.forEach { it.delete() }

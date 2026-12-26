@@ -69,6 +69,30 @@ class Store(context: Context) {
     fun setBackgroundTry(packageName: String, build: Int, time: Long) =
         prefs.edit().putInt("tried-build-$packageName", build).putLong("tried-time-$packageName", time).apply()
 
+    /** Updates waiting for their app to not be in use, by package, as the build and since when. */
+    private val _postponed = MutableStateFlow(
+        prefs.all.filterKeys { it.startsWith(POSTPONED) }.mapNotNull { (key, value) ->
+            val (build, since) = (value as? String)?.split(':')?.takeIf { it.size == 2 } ?: return@mapNotNull null
+            key.removePrefix(POSTPONED) to ((build.toIntOrNull() ?: return@mapNotNull null) to (since.toLongOrNull() ?: return@mapNotNull null))
+        }.toMap(),
+    )
+    val postponed: StateFlow<Map<String, Pair<Int, Long>>> = _postponed
+
+    /** Counts from the first time this build had to wait. */
+    @Synchronized
+    fun postpone(packageName: String, build: Int, now: Long) {
+        if (_postponed.value[packageName]?.first == build) return
+        _postponed.update { it + (packageName to (build to now)) }
+        prefs.edit().putString(POSTPONED + packageName, "$build:$now").apply()
+    }
+
+    @Synchronized
+    fun forgetPostponed(packageName: String) {
+        if (packageName !in _postponed.value) return
+        _postponed.update { it - packageName }
+        prefs.edit().remove(POSTPONED + packageName).apply()
+    }
+
     /** The Cuttle Apps build whose arrival was last dealt with; 0 before the first. */
     var ownBuild: Int
         get() = prefs.getInt("ownBuild", 0)
@@ -132,5 +156,6 @@ class Store(context: Context) {
     }
 }
 
-/** What the names of problems put aside start with among the preferences. */
+/** What the names of problems put aside, and of updates that wait, start with among the preferences. */
 private const val ASIDE = "aside-"
+private const val POSTPONED = "postponed-"

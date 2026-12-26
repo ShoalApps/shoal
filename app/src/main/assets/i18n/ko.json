@@ -176,5 +176,6 @@
   "See what to do": "해결 방법 보기",
   "Not now": "나중에",
   "Android blocks Cuttle Apps in the background": "Android가 백그라운드에서 Cuttle Apps를 차단합니다",
-  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "매시간 확인을 실행할 수 없습니다. Android의 Cuttle Apps 설정에서 배터리를 찾아 제한 없음을 선택하세요."
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "매시간 확인을 실행할 수 없습니다. Android의 Cuttle Apps 설정에서 배터리를 찾아 제한 없음을 선택하세요.",
+  "Updates by itself once you're not using it": "사용하지 않을 때 자동으로 업데이트됩니다"
 }

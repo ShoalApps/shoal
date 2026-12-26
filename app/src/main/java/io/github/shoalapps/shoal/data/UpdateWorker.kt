@@ -8,10 +8,13 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -24,13 +27,14 @@ import java.util.concurrent.TimeUnit
 /**
  * Once an hour: looks for newer releases of the installed Cuttle apps. Whatever can go in silently
  * does (Shizuku, root, or Android 12+ for apps installed from here); the rest gets one notification
- * for each new build, to install with a tap. Both say what changed.
+ * for each new build, to install with a tap. Both say what changed. An app that's in use is left
+ * alone until it isn't, as updating it would close it.
  */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val s = Graph.store.settings.value
         if (!s.autoUpdate) return Result.success()
-        Graph.store.lastHourly = System.currentTimeMillis()
+        if (!isLater) Graph.store.lastHourly = System.currentTimeMillis()
         // Android counts a connection before it has made sure it reaches the internet, just after the phone wakes for example.
         if (!NetworkPolicy.online() && runAttemptCount < 3) return Result.retry().also { log("the connection isn't ready yet") }
         if (!NetworkPolicy.allowed()) return Result.success().also { log("nothing may be downloaded now") }
@@ -50,17 +54,25 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val (self, others) = silent.filter { worthTrying(Graph.store.backgroundTry(it.packageName), build(it), System.currentTimeMillis()) }.partition { it == Catalog.manager }
         others.forEach { install(it) }
         // Android reports its own installs a little later, once each one has gone in.
-        if (others.isNotEmpty() && method == Installer.Method.STANDARD) kotlinx.coroutines.delay(45_000)
+        val inUse = others.filter { it.packageName in Graph.heldBack }
+        if (others.size > inUse.size && method == Installer.Method.STANDARD) kotlinx.coroutines.delay(45_000)
         Graph.refreshInstalled()
         val updated = others.filter { Graph.states[it.packageName]?.updateAvailable != true }
         if (updated.isNotEmpty()) notify(UPDATED, "Updated ${updated.joinToString { it.name }}", lines(updated, changes), "shoal://changes")
-        val failed = if (method == Installer.Method.STANDARD) emptyList() else others - updated.toSet()
+        val failed = if (method == Installer.Method.STANDARD) emptyList() else others - updated.toSet() - inUse.toSet()
         if (failed.isNotEmpty()) notify(FAILED, "Couldn't update ${failed.joinToString { it.name }}", listOf(AppLanguage.translate("Tap to try again")), null)
-        announce(pending - silent.toSet() + if (method == Installer.Method.STANDARD) silent.filter { Graph.eligible(it) } else emptyList())
+        val (tooLong, patient) = inUse.partition { InUse.waitedLongEnough(Graph.store.postponed.value[it.packageName]?.second, System.currentTimeMillis()) }
+        announce(pending - silent.toSet() + if (method == Installer.Method.STANDARD) silent.filter { Graph.eligible(it) && it !in patient } else tooLong)
         // Last, because Android stops Cuttle Apps while it's being replaced.
         self.forEach { install(it) }
+        if (silent.none { it.packageName in Graph.heldBack }) return Result.success()
+        if (isLater) return Result.retry()
+        tryLater(applicationContext)
         return Result.success()
     }
+
+    /** Whether this is another go for apps that were in use, rather than the hourly check. */
+    private val isLater get() = LATER in tags
 
     private fun log(what: String) { android.util.Log.i("CuttleApps", "Hourly check, $what") }
 
@@ -70,6 +82,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (!Graph.eligible(app)) return
         Graph.store.setBackgroundTry(app.packageName, build(app), System.currentTimeMillis())
         Graph.install(app, background = true)
+        // Finding it in use isn't a failed try, so it doesn't have to wait a day.
+        if (app.packageName in Graph.heldBack) Graph.store.setBackgroundTry(app.packageName, -1, 0)
     }
 
     /** Tells you about updates that need a tap, once for each build. */
@@ -136,6 +150,19 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 .setAutoCancel(true)
                 .build()
             NotificationManagerCompat.from(ctx).notify(id, n)
+        }
+
+        private const val LATER = "later"
+
+        /** Looks again in a quarter of an hour, then less and less often, for a moment the app isn't in use. */
+        private fun tryLater(context: Context) {
+            val request = OneTimeWorkRequestBuilder<UpdateWorker>()
+                .addTag(LATER)
+                .setInitialDelay(15, TimeUnit.MINUTES)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(LATER, ExistingWorkPolicy.KEEP, request)
         }
 
         fun schedule(context: Context) {

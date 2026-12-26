@@ -630,16 +630,41 @@ def main():
     open_app()
     get_home()
     shot("home_dark")
-    listed = shell(f"dumpsys jobscheduler {PKG}")
-    # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
-    jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
-    note(f"Scheduled jobs: {jobs}")
-    if not jobs:
-        note("\n".join(line for line in listed.splitlines() if "JOB" in line))
-        fail("the hourly check isn't scheduled")
-    for space, job in jobs:
-        note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
-    time.sleep(10)
+
+    def run_jobs():
+        """Starts Cuttle Apps' background jobs now, and returns them."""
+        listed = shell(f"dumpsys jobscheduler {PKG}")
+        # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
+        jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
+        note(f"Scheduled jobs: {jobs}")
+        if not jobs:
+            note("\n".join(line for line in listed.splitlines() if "JOB" in line))
+            fail("the hourly check isn't scheduled")
+        for space, job in jobs:
+            note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
+        return jobs
+
+    # An update that arrives while CuttleNotes is being used waits, as it would close it.
+    adb("uninstall", NOTES)
+    shell("input keyevent HOME")
+    install("older/Squill.apk", "-i", PKG)
+    before = build_of(NOTES)
+    shell(f"monkey -p {NOTES} -c android.intent.category.LAUNCHER 1")
+    time.sleep(5)
+    process = shell(f"pidof {NOTES}").strip()
+    run_jobs()
+    wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 150)
+    if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
+        fail("CuttleNotes was closed while in use")
+    shell("input keyevent HOME")
+    open_app()
+    wait("the list to say it waits", lambda: find("Updates by itself once you're not using it"))
+    shot("update_waits")
+    shell("input keyevent HOME")
+    time.sleep(3)
+    run_jobs()
+    after = wait("the update once it's not in use", lambda: (lambda build: build != before and build)(build_of(NOTES)), 150)
+    note(f"CuttleNotes: {before} -> {after}, by itself after waiting")
     crashes()
     worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
     note(worker)
