@@ -662,7 +662,8 @@ def main():
     install("older/Squill.apk", "-i", PKG)
     shell(f"pm grant {NOTES} android.permission.POST_NOTIFICATIONS")
     before = build_of(NOTES)
-    shell("logcat -c")
+    # Everything else has a lot to say about a lost connection, which pushes out what matters.
+    shell("logcat -G 8M; logcat -c")
     shell("svc wifi disable; svc data disable")
     time.sleep(5)
     open_app()
@@ -670,6 +671,10 @@ def main():
     time.sleep(5)
     process = shell(f"pidof {NOTES}").strip()
     shell("svc wifi enable; svc data enable")
+    wait("a connection", lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity | grep 'Active default network'")))
+    time.sleep(8)
+    # Android holds back an app that isn't on screen, so its first check is started here.
+    run_jobs()
     wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 180)
     if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
         fail("CuttleNotes was closed while in use")
