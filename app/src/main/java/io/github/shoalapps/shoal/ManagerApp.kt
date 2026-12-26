@@ -122,9 +122,9 @@ object Graph {
 
     fun refreshUpdateCount() {
         scope.launch {
-            val count = Catalog.apps.count { eligible(it) }
-            if (count == 0) UpdateWorker.clearReady(app)
-            io.github.shoalapps.shoal.widget.recordUpdates(app, count)
+            val waiting = Catalog.apps.filter(::eligible)
+            if (waiting.isEmpty()) UpdateWorker.clearReady(app)
+            io.github.shoalapps.shoal.widget.recordUpdates(app, waiting)
         }
     }
 
