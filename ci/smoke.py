@@ -347,6 +347,28 @@ def main():
         wait(host, lambda: any(words in n[0] for n in nodes()))
         shot(host)
 
+    # Searches for a word that's on the screen, then for one that no notes have.
+    seen = [n[0] for n in nodes()]
+    first = next(i for i, text in enumerate(seen) if text.startswith("Build "))
+    # Longest first, and only from a change, which is the first thing of several words after a build.
+    change = next(text for text in seen[first + 1:] if len(text.split()) > 2 and not text.startswith("Build "))
+    word = max(re.findall("[A-Za-z]+", change), key=len)
+    note(f"Searching What's new for {word}")
+    tap(wait("the search", lambda: find("Search every change")))
+    shell(f"input text {word}")
+    wait("the change with the word", lambda: any(word in text and len(text.split()) > 2 for text in [n[0] for n in nodes()]) and find("Clear"))
+    shot("changes_search")
+    tap(find("Clear"))
+    wait("an empty search", lambda: find("Search every change"))
+    shell("input text qqzzqq")
+    wait("nothing to be found", lambda: find("No change mentions that"))
+    shot("changes_nothing")
+    tap(find("Clear"))
+    wait("every change again", lambda: any(n[0].startswith("Build ") for n in nodes()))
+    shell(f"am force-stop {PKG}")
+    open_app("-a android.intent.action.VIEW", "-d shoal://changes")
+    wait("What's new without a keyboard", lambda: any(n[0].startswith("Build ") for n in nodes()))
+
     # From a change to that app's page, and back by swiping. Slowed down to see it move.
     tap(wait("a build in What's new", lambda: next((n for n in nodes() if n[0].startswith("Build ")), None)))
     button = scroll_to("See this app")

@@ -169,5 +169,8 @@
   "Urchin": "Морской ёж",
   "Anemone": "Актиния",
   "Kelp": "Ламинария",
-  "Deep sea": "Глубина"
+  "Deep sea": "Глубина",
+  "Search every change": "Поиск по всем изменениям",
+  "No change mentions that": "Ни в одном изменении этого нет",
+  "Release notes are written in English, so search for English words.": "Описания версий написаны по-английски, поэтому ищите английские слова."
 }
