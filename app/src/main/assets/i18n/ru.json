@@ -300,5 +300,7 @@
   "Space is running low": "Заканчивается место",
   "Only {0} left on this phone.": "На телефоне осталось только {0}.",
   "Keeping a version: {0}": "Версия сохраняется: {0}",
-  "It won't update until you turn that off on its page.": "Обновления не будет, пока вы не выключите это на его странице."
+  "It won't update until you turn that off on its page.": "Обновления не будет, пока вы не выключите это на его странице.",
+  "You're on mobile data. Try again to use it just this once.": "Вы используете мобильные данные. Повторите попытку, чтобы использовать их один раз.",
+  "The connection changed during the download": "Подключение изменилось во время загрузки"
 }

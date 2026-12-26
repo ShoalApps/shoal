@@ -300,5 +300,7 @@
   "Space is running low": "저장공간이 부족합니다",
   "Only {0} left on this phone.": "이 휴대전화에 {0}만 남았습니다.",
   "Keeping a version: {0}": "버전 유지 중: {0}",
-  "It won't update until you turn that off on its page.": "앱 페이지에서 이 설정을 끌 때까지 업데이트되지 않습니다."
+  "It won't update until you turn that off on its page.": "앱 페이지에서 이 설정을 끌 때까지 업데이트되지 않습니다.",
+  "You're on mobile data. Try again to use it just this once.": "모바일 데이터를 사용 중입니다. 이번 한 번만 사용하려면 다시 시도하세요.",
+  "The connection changed during the download": "다운로드 중에 연결이 변경되었습니다"
 }

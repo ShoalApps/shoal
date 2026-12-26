@@ -346,5 +346,7 @@
   "Report a problem": "Signaler un problème",
   "Starts a GitHub issue with your phone and versions filled in": "Ouvre un ticket GitHub avec votre téléphone et les versions déjà remplis",
   "Suggest an idea": "Proposer une idée",
-  "Something new, or a better way to do something": "Une nouveauté, ou une meilleure façon de faire"
+  "Something new, or a better way to do something": "Une nouveauté, ou une meilleure façon de faire",
+  "You're on mobile data. Try again to use it just this once.": "Vous utilisez les données mobiles. Réessayez pour les utiliser juste cette fois.",
+  "The connection changed during the download": "La connexion a changé pendant le téléchargement"
 }

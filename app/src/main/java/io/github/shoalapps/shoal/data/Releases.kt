@@ -215,6 +215,7 @@ object Releases {
      */
     suspend fun download(http: OkHttpClient, release: Release, dir: File,
         allowDownload: () -> Boolean = NetworkPolicy::downloadsAllowed,
+        online: () -> Boolean = NetworkPolicy::online,
         abi: String? = Build.SUPPORTED_ABIS?.firstOrNull(),
         verified: (File) -> Boolean = { verify(io.github.shoalapps.shoal.Graph.app, it, release.app) == null },
         onCall: (okhttp3.Call) -> Unit = {},
@@ -222,7 +223,9 @@ object Releases {
         onProgress: (Progress) -> Unit): File = withContext(Dispatchers.IO) {
         val out = File(dir, "${release.app.packageName}-${release.build}.apk")
         if (out.isFile && verified(out)) return@withContext out
-        check(allowDownload()) { "Download paused. Connect to an allowed network; Data Saver takes precedence." }
+        // Between two networks, such as just after leaving Wi-Fi, there's none for a moment.
+        for (wait in 1..5) if (!allowDownload() && !online()) delay(retryDelay)
+        if (!allowDownload()) throw Paused()
         val part = Part(dir, release)
         part.forgetOthers()
         val urls = downloadUrls(release, abi)
@@ -242,7 +245,7 @@ object Releases {
                 delay(retryDelay * failures)
                 // Moving between networks takes a moment.
                 for (wait in 1..10) if (!allowDownload()) delay(retryDelay)
-                if (!allowDownload()) throw e
+                if (!allowDownload()) throw Paused()
             }
         }
         val saved = part.file.renameTo(out)
@@ -253,7 +256,8 @@ object Releases {
 
     private const val MAX_FAILURES = 4
 
-    private class Paused : IllegalStateException("Download paused by network settings")
+    /** Nothing may be downloaded now; [NetworkPolicy.whyNot] says why. */
+    class Paused : IllegalStateException("Download paused")
 
     /** An unfinished download, and the server's tag for the exact file it's the start of. */
     private class Part(private val dir: File, private val release: Release) {

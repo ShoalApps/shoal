@@ -753,7 +753,8 @@ def downloads():
 
     def under_way():
         seen = nodes()
-        if button := find("Download", seen=seen):
+        # Tapped between two networks, it waits for the next one, then says it's mobile data.
+        if button := find("Download", seen=seen) or find("Try again", seen=seen):
             tap(button)
         return any((match := re.match(r"Downloading (\d+)%", n[0])) and int(match.group(1)) >= 15 for n in seen)
     wait("part of CuttleTube", under_way, 120)

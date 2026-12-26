@@ -300,5 +300,7 @@
   "Space is running low": "空き容量が少なくなっています",
   "Only {0} left on this phone.": "この端末の空きは残り {0} です。",
   "Keeping a version: {0}": "バージョンを維持中:{0}",
-  "It won't update until you turn that off on its page.": "アプリのページでオフにするまで更新されません。"
+  "It won't update until you turn that off on its page.": "アプリのページでオフにするまで更新されません。",
+  "You're on mobile data. Try again to use it just this once.": "モバイルデータ通信中です。今回だけ使うには、もう一度お試しください。",
+  "The connection changed during the download": "ダウンロード中に接続が変わりました"
 }

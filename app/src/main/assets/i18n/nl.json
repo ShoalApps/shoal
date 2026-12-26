@@ -349,5 +349,7 @@
   "Report a problem": "Een probleem melden",
   "Starts a GitHub issue with your phone and versions filled in": "Begint een GitHub-issue met je telefoon en versies al ingevuld",
   "Suggest an idea": "Een idee voorstellen",
-  "Something new, or a better way to do something": "Iets nieuws, of een betere manier om iets te doen"
+  "Something new, or a better way to do something": "Iets nieuws, of een betere manier om iets te doen",
+  "You're on mobile data. Try again to use it just this once.": "Je gebruikt mobiele data. Probeer het opnieuw om die alleen deze keer te gebruiken.",
+  "The connection changed during the download": "De verbinding veranderde tijdens het downloaden"
 }

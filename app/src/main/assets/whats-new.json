@@ -2,5 +2,9 @@
   {
     "title": "Five languages finished",
     "body": "Russian, Turkish, Japanese, Korean and Swedish now cover the app pages, the check-up, accounts and error messages as well, instead of falling back to English."
+  },
+  {
+    "title": "Installing while you leave Wi-Fi",
+    "body": "Tap Install just as your phone changes networks and it waits a moment instead of giving up. If a download can't go on, it now says plainly why."
   }
 ]

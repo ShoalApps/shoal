@@ -300,5 +300,7 @@
   "Space is running low": "Det börjar bli ont om utrymme",
   "Only {0} left on this phone.": "Bara {0} kvar på telefonen.",
   "Keeping a version: {0}": "Behåller versionen: {0}",
-  "It won't update until you turn that off on its page.": "Den uppdateras inte förrän du stänger av det på dess sida."
+  "It won't update until you turn that off on its page.": "Den uppdateras inte förrän du stänger av det på dess sida.",
+  "You're on mobile data. Try again to use it just this once.": "Du använder mobildata. Försök igen för att använda den bara den här gången.",
+  "The connection changed during the download": "Anslutningen ändrades under nedladdningen"
 }

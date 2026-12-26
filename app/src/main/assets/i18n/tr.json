@@ -300,5 +300,7 @@
   "Space is running low": "Alan azalıyor",
   "Only {0} left on this phone.": "Bu telefonda yalnızca {0} kaldı.",
   "Keeping a version: {0}": "Sürümü korunan: {0}",
-  "It won't update until you turn that off on its page.": "Sayfasından bunu kapatana kadar güncellenmez."
+  "It won't update until you turn that off on its page.": "Sayfasından bunu kapatana kadar güncellenmez.",
+  "You're on mobile data. Try again to use it just this once.": "Mobil veri kullanıyorsunuz. Yalnızca bu seferlik kullanmak için yeniden deneyin.",
+  "The connection changed during the download": "İndirme sırasında bağlantı değişti"
 }

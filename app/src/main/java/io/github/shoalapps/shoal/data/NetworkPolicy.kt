@@ -11,5 +11,12 @@ object NetworkPolicy {
         cm?.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
     /** Whether a download is only held back by "Only on Wi-Fi", so it can go ahead if you say so. */
     fun needsMobileData() = allowed() && !downloadsAllowed()
+    /** What to say when a download can't go on. */
+    fun whyNot() = when {
+        !online() -> "No internet connection"
+        !allowed() -> "Data Saver is holding updates back"
+        needsMobileData() -> "You're on mobile data. Try again to use it just this once."
+        else -> "The connection changed during the download"
+    }
     fun downloadsAllowed() = allowed() && (!Graph.store.settings.value.wifiOnly || cm?.isActiveNetworkMetered == false)
 }
