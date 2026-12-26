@@ -26,7 +26,7 @@ import io.github.shoalapps.shoal.ui.UpdateHistoryScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class CuttleActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(io.github.shoalapps.shoal.AppLanguage.wrap(base)) }
     /** The app whose "Check for updates" opened the Manager, if any. */
     private val highlight = mutableStateOf<String?>(null)
@@ -148,6 +148,11 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         Graph.paused()
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (IconChoice.picked != null && !isChangingConfigurations) Graph.scope.launch(Dispatchers.IO) { IconChoice.apply(applicationContext) }
     }
 
     override fun onResume() {

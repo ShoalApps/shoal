@@ -13,7 +13,7 @@ object Shortcuts {
     fun publish(context: Context) {
         runCatching {
             ShortcutManagerCompat.setDynamicShortcuts(context, listOf(
-                shortcut(context, "check", "Check for updates", R.drawable.ic_shortcut_update, 0, Intent(MainActivity.ACTION_CHECK_UPDATES)),
+                shortcut(context, "check", "Check for updates", R.drawable.ic_shortcut_update, 0, Intent(CuttleActivity.ACTION_CHECK_UPDATES)),
                 shortcut(context, "accounts", "Accounts", R.drawable.ic_shortcut_person, 1, Intent(Intent.ACTION_VIEW, Uri.parse("shoal://accounts"))),
                 shortcut(context, "history", "Update history", R.drawable.ic_shortcut_history, 2, Intent(Intent.ACTION_VIEW, Uri.parse("shoal://history"))),
             ))
@@ -25,6 +25,6 @@ object Shortcuts {
             .setShortLabel(AppLanguage.translate(label))
             .setIcon(IconCompat.createWithResource(context, icon))
             .setRank(rank)
-            .setIntent(intent.setClass(context, MainActivity::class.java))
+            .setIntent(intent.setClass(context, CuttleActivity::class.java))
             .build()
 }

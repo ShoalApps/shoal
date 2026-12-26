@@ -17,7 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.Graph
-import io.github.shoalapps.shoal.MainActivity
+import io.github.shoalapps.shoal.CuttleActivity
 import io.github.shoalapps.shoal.R
 import java.util.concurrent.TimeUnit
 
@@ -116,11 +116,11 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         internal fun notify(ctx: Context, id: Int, title: String, lines: List<String>, opens: String?, button: String? = null) {
             if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-            val intent = Intent(ctx, MainActivity::class.java)
+            val intent = Intent(ctx, CuttleActivity::class.java)
             if (opens != null) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(opens))
             val open = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val update = button?.let {
-                val start = Intent(ctx, MainActivity::class.java).setAction(MainActivity.ACTION_UPDATE_ALL)
+                val start = Intent(ctx, CuttleActivity::class.java).setAction(CuttleActivity.ACTION_UPDATE_ALL)
                 NotificationCompat.Action(R.drawable.ic_w_update, AppLanguage.translate(it), PendingIntent.getActivity(ctx, id, start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
             val n = NotificationCompat.Builder(ctx, CHANNEL)

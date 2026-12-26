@@ -10,7 +10,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.shoalapps.shoal.AppLanguage
-import io.github.shoalapps.shoal.MainActivity
+import io.github.shoalapps.shoal.CuttleActivity
 import io.github.shoalapps.shoal.R
 
 /** Quick Settings: lit up while updates are waiting. Tapping it starts them, or looks for some. */
@@ -30,8 +30,8 @@ class UpdateTile : TileService() {
     }
 
     override fun onClick() = unlockAndRun {
-        val action = if (waiting() > 0) MainActivity.ACTION_UPDATE_ALL else MainActivity.ACTION_CHECK_UPDATES
-        val intent = Intent(action).setClass(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val action = if (waiting() > 0) CuttleActivity.ACTION_UPDATE_ALL else CuttleActivity.ACTION_CHECK_UPDATES
+        val intent = Intent(action).setClass(this, CuttleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated") startActivityAndCollapse(intent)
     }

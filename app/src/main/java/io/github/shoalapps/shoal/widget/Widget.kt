@@ -48,7 +48,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.appwidget.updateAll
 import io.github.shoalapps.shoal.AppLanguage
 import io.github.shoalapps.shoal.Graph
-import io.github.shoalapps.shoal.MainActivity
+import io.github.shoalapps.shoal.CuttleActivity
 import io.github.shoalapps.shoal.R
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.data.ShoalApp
@@ -138,7 +138,7 @@ private fun UpdateButton(context: Context, updates: Boolean, side: Dp) {
     val colours = GlanceTheme.colors
     Box(
         GlanceModifier.size(side).cornerRadius(side / 2).background(if (updates) colours.primary else colours.primaryContainer)
-            .clickable(manager(context, if (updates) MainActivity.ACTION_UPDATE_ALL else MainActivity.ACTION_CHECK_UPDATES)),
+            .clickable(manager(context, if (updates) CuttleActivity.ACTION_UPDATE_ALL else CuttleActivity.ACTION_CHECK_UPDATES)),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -152,7 +152,7 @@ private fun UpdateButton(context: Context, updates: Boolean, side: Dp) {
 @Composable
 private fun WidgetApp(context: Context, app: ShoalApp, installed: Boolean, waiting: Boolean, side: Dp, named: Boolean, modifier: GlanceModifier) {
     val open = context.packageManager.getLaunchIntentForPackage(app.packageName)?.takeIf { installed }
-        ?: Intent(Intent.ACTION_VIEW, Uri.parse("shoal://app/${app.packageName}")).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ?: Intent(Intent.ACTION_VIEW, Uri.parse("shoal://app/${app.packageName}")).setClass(context, CuttleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     Column(modifier.clickable(actionStartActivity(open)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.TopEnd) {
             Image(ImageProvider(remember(app, installed, side) { picture(context, app, side, installed) }), if (named) null else app.name, GlanceModifier.size(side))
@@ -185,7 +185,7 @@ private fun picture(context: Context, app: ShoalApp, side: Dp, installed: Boolea
 
 /** Opens Cuttle Apps, to do [action] if there is one. */
 private fun manager(context: Context, action: String? = null): Action =
-    actionStartActivity(Intent(action).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    actionStartActivity(Intent(action).setClass(context, CuttleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
 private fun lastChecked(time: Long): String {
     val now = System.currentTimeMillis()
