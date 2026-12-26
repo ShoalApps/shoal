@@ -224,8 +224,11 @@ object Releases {
         val out = File(dir, "${release.app.packageName}-${release.build}.apk")
         if (out.isFile && verified(out)) return@withContext out
         // Between two networks, such as just after leaving Wi-Fi, there's none for a moment.
-        for (wait in 1..5) if (!allowDownload() && !online()) delay(retryDelay)
-        if (!allowDownload()) throw Paused()
+        var waits = 0
+        while (!allowDownload()) {
+            if (online() || ++waits > 5) throw Paused()
+            delay(retryDelay)
+        }
         val part = Part(dir, release)
         part.forgetOthers()
         val urls = downloadUrls(release, abi)
