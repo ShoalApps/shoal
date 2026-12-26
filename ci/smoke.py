@@ -432,8 +432,8 @@ def main():
     shell("settings put global animator_duration_scale 0")
     shell(f"am force-stop {PKG}")
     open_app()
-    # On a fast connection it could all arrive between two looks at the screen. This is about 4 MB a second.
-    adb("emu", "network", "speed", "30000")
+    # On a fast connection it could all arrive between two looks at the screen. This is about 2 MB a second.
+    adb("emu", "network", "speed", "15000")
     tap(wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube")))
     reached = wait("part of CuttleTube", far_enough, 240)
     shell(f"am force-stop {PKG}")
@@ -630,15 +630,21 @@ def main():
     open_app()
     get_home()
     shot("home_dark")
-    listed = shell(f"dumpsys jobscheduler {PKG}")
-    # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
-    jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
-    note(f"Scheduled jobs: {jobs}")
-    if not jobs:
-        note("\n".join(line for line in listed.splitlines() if "JOB" in line))
-        fail("the hourly check isn't scheduled")
-    for space, job in jobs:
-        note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
+
+    def run_jobs():
+        """Starts Cuttle Apps' background jobs now, and returns them."""
+        listed = shell(f"dumpsys jobscheduler {PKG}")
+        # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
+        jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
+        note(f"Scheduled jobs: {jobs}")
+        if not jobs:
+            note("\n".join(line for line in listed.splitlines() if "JOB" in line))
+            fail("the hourly check isn't scheduled")
+        for space, job in jobs:
+            note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
+        return jobs
+
+    run_jobs()
     time.sleep(10)
     crashes()
     worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
@@ -646,6 +652,47 @@ def main():
     # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
     if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
         fail("the hourly check couldn't start")
+
+    # An update that arrives while CuttleNotes is being used waits, as it would close it. WorkManager only runs
+    # the hourly check early the first time, so this starts afresh, and it can't begin until there's a connection.
+    adb("uninstall", NOTES)
+    shell(f"pm clear {PKG}")
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    install("older/Squill.apk", "-i", PKG)
+    shell(f"pm grant {NOTES} android.permission.POST_NOTIFICATIONS")
+    before = build_of(NOTES)
+    # Everything else has a lot to say about a lost connection, which pushes out what matters.
+    shell("logcat -G 8M; logcat -c")
+    shell("svc wifi disable; svc data disable")
+    time.sleep(5)
+    open_app()
+    shell(f"monkey -p {NOTES} -c android.intent.category.LAUNCHER 1")
+    time.sleep(5)
+    process = shell(f"pidof {NOTES}").strip()
+    # Mobile data only comes back afterwards, or the check could run on that and leave the download for Wi-Fi.
+    shell("svc wifi enable")
+    wait("a connection", lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity | grep 'Active default network'")))
+    # Android may hold back an app that isn't on screen, and then its first check is started here. Not otherwise:
+    # that would use up the second try, which can be started early only once.
+    time.sleep(20)
+    if "Hourly check" not in shell("logcat -d -s CuttleApps"):
+        run_jobs()
+    wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 180)
+    if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
+        fail("CuttleNotes was closed while in use")
+    shell("input keyevent HOME")
+    open_app()
+    get_home()
+    wait("the list to say it waits", lambda: find("Updates by itself once you're not using it"))
+    shot("update_waits")
+    shell("input keyevent HOME")
+    time.sleep(3)
+    run_jobs()
+    after = wait("the update once it's not in use", lambda: (lambda build: build != before and build)(build_of(NOTES)), 150)
+    note(f"CuttleNotes: {before} -> {after}, by itself after waiting")
+    shell("svc data enable")
+    crashes()
 
     # A new phone: setup installs what's picked there.
     adb("uninstall", NOTES)

@@ -176,5 +176,6 @@
   "See what to do": "Se vad du kan göra",
   "Not now": "Inte nu",
   "Android blocks Cuttle Apps in the background": "Android blockerar Cuttle Apps i bakgrunden",
-  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Kontrollen varje timme kan inte köras. Leta upp Batteri i Androids inställningar för Cuttle Apps och välj Obegränsad."
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Kontrollen varje timme kan inte köras. Leta upp Batteri i Androids inställningar för Cuttle Apps och välj Obegränsad.",
+  "Updates by itself once you're not using it": "Uppdateras av sig själv när du inte använder den"
 }

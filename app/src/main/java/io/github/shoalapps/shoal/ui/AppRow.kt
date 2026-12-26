@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +86,7 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, select
     val context = LocalContext.current
     val icon: Drawable? = remember(state.installed) { runCatching { context.packageManager.getApplicationIcon(app.packageName) }.getOrNull() }
     val busy = state.progress != null
+    val postponed by Graph.store.postponed.collectAsState()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val size = Graph.downloadSize(app)?.takeIf { !busy }?.let { Formatter.formatShortFileSize(context, it) }
     Surface(
@@ -117,6 +119,7 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, select
                     if (!state.updateAvailable && state.installed != null) latestChange(app, state.installed)?.let {
                         Text("New: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
+                    if (state.updateAvailable && !held && !busy && postponed[app.packageName]?.first == state.latest?.build) Text("Updates by itself once you're not using it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     if (held) Text("Keeping this version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 when {
