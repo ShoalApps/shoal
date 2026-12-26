@@ -177,5 +177,9 @@
   "Not now": "Inte nu",
   "Android blocks Cuttle Apps in the background": "Android blockerar Cuttle Apps i bakgrunden",
   "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Kontrollen varje timme kan inte köras. Leta upp Batteri i Androids inställningar för Cuttle Apps och välj Obegränsad.",
-  "Updates by itself once you're not using it": "Uppdateras av sig själv när du inte använder den"
+  "Updates by itself once you're not using it": "Uppdateras av sig själv när du inte använder den",
+  "Report a problem": "Rapportera ett problem",
+  "Starts a GitHub issue with your phone and versions filled in": "Öppnar ett GitHub-ärende där telefon och versioner redan är ifyllda",
+  "Suggest an idea": "Föreslå en idé",
+  "Something new, or a better way to do something": "Något nytt, eller ett bättre sätt att göra något"
 }

@@ -371,5 +371,9 @@
   "Not now": "Not now",
   "Android blocks Cuttle Apps in the background": "Android blocks Cuttle Apps in the background",
   "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.",
-  "Updates by itself once you're not using it": "Updates by itself once you're not using it"
+  "Updates by itself once you're not using it": "Updates by itself once you're not using it",
+  "Report a problem": "Report a problem",
+  "Starts a GitHub issue with your phone and versions filled in": "Starts a GitHub issue with your phone and versions filled in",
+  "Suggest an idea": "Suggest an idea",
+  "Something new, or a better way to do something": "Something new, or a better way to do something"
 }

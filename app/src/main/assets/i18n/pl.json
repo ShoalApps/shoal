@@ -345,5 +345,9 @@
   "Not now": "Nie teraz",
   "Android blocks Cuttle Apps in the background": "Android blokuje Cuttle Apps w tle",
   "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Cogodzinne sprawdzanie nie może działać. W ustawieniach Androida dla Cuttle Apps znajdź Baterię i wybierz Bez ograniczeń.",
-  "Updates by itself once you're not using it": "Zaktualizuje się sama, gdy nie będziesz jej używać"
+  "Updates by itself once you're not using it": "Zaktualizuje się sama, gdy nie będziesz jej używać",
+  "Report a problem": "Zgłoś problem",
+  "Starts a GitHub issue with your phone and versions filled in": "Otwiera zgłoszenie na GitHubie z wypełnionym telefonem i wersjami",
+  "Suggest an idea": "Zaproponuj pomysł",
+  "Something new, or a better way to do something": "Coś nowego albo lepszy sposób na coś"
 }
