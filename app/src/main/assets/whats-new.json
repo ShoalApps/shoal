@@ -2,5 +2,9 @@
   {
     "title": "A new widget",
     "body": "The cuttlefish swims on your home screen too, with your other Cuttle apps one tap away and a dot on those with an update waiting. Add it from Settings → Add the widget."
+  },
+  {
+    "title": "Update history with what changed",
+    "body": "Update history is sorted by day, and shows what each update brought."
   }
 ]

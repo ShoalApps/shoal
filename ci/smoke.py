@@ -459,7 +459,8 @@ def main():
     shot("widget_done")
     # The launcher may suggest the app too, further down.
     tap(min((n for n in nodes() if n[0] == "CuttleNotes"), key=lambda n: n[2]))
-    wait("the widget to open CuttleNotes", lambda: NOTES in shell("dumpsys activity activities | grep -m1 topResumedActivity"))
+    wait("the widget to open CuttleNotes", lambda: any(n[0].startswith("Allow CuttleNotes") for n in nodes())
+         or NOTES in shell("dumpsys activity activities | grep -m1 topResumedActivity"))
     shell("input keyevent HOME")
     tap(min((n for n in nodes() if n[0] == "CuttleFeed"), key=lambda n: n[2]))
     wait("CuttleFeed's page", lambda: find("Source code") or find("Share"))
