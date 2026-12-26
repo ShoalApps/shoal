@@ -87,6 +87,15 @@ class Store(context: Context) {
         get() = prefs.getLong("lastCheck", 0)
         set(value) = prefs.edit().putLong("lastCheck", value).apply()
 
+    /** Problems put aside on the home screen, and until when. */
+    private val _noticesAside = MutableStateFlow(prefs.all.filterKeys { it.startsWith(ASIDE) }.mapNotNull { (key, until) -> (until as? Long)?.let { key.removePrefix(ASIDE) to it } }.toMap())
+    val noticesAside: StateFlow<Map<String, Long>> = _noticesAside
+    fun putAside(notice: String) {
+        val until = System.currentTimeMillis() + 30 * 24 * 60 * 60 * 1000L
+        _noticesAside.value += notice to until
+        prefs.edit().putLong(ASIDE + notice, until).apply()
+    }
+
     /** When the hourly check last ran by itself. */
     var lastHourly: Long
         get() = prefs.getLong("lastHourly", 0)
@@ -122,3 +131,6 @@ class Store(context: Context) {
         prefs.edit().putString("attempts", json.encodeToString(attemptsSerializer, attemptsCache)).commit()
     }
 }
+
+/** What the names of problems put aside start with among the preferences. */
+private const val ASIDE = "aside-"

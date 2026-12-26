@@ -88,7 +88,8 @@ class CuttleActivity : ComponentActivity() {
             "accounts" -> AccountsScreen(onBack = back)
             else -> HomeScreen(
                 highlight.value, onSettings = { open("settings") }, onAccounts = { open("accounts") }, onChanges = { if (wide) show("home") else open("changes") },
-                onApp = { open(APP + it.packageName) }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false },
+                onApp = { open(APP + it.packageName) }, onCheckUp = { open("checkup") },
+                beside = if (wide) stack.value.last().takeIf { it.startsWith(APP) }?.removePrefix(APP) else null, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false },
             )
         }
     }

@@ -172,5 +172,9 @@
   "Deep sea": "Djuphav",
   "Search every change": "Sök bland alla ändringar",
   "No change mentions that": "Ingen ändring nämner det",
-  "Release notes are written in English, so search for English words.": "Versionsinformationen är på engelska, så sök efter engelska ord."
+  "Release notes are written in English, so search for English words.": "Versionsinformationen är på engelska, så sök efter engelska ord.",
+  "See what to do": "Se vad du kan göra",
+  "Not now": "Inte nu",
+  "Android blocks Cuttle Apps in the background": "Android blockerar Cuttle Apps i bakgrunden",
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Kontrollen varje timme kan inte köras. Leta upp Batteri i Androids inställningar för Cuttle Apps och välj Obegränsad."
 }

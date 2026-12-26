@@ -12,6 +12,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -60,6 +61,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,9 +79,9 @@ import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** One app, with the one button that matters now. Tapping the row opens its page. */
+/** One app, with the one button that matters now. Tapping the row opens its page, and it's [selected] while that's next to it. */
 @Composable
-internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: Boolean, showMessage: Boolean, onInstall: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, selected: Boolean, held: Boolean, showMessage: Boolean, onInstall: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val icon: Drawable? = remember(state.installed) { runCatching { context.packageManager.getApplicationIcon(app.packageName) }.getOrNull() }
     val busy = state.progress != null
@@ -86,8 +89,10 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, held: 
     val size = Graph.downloadSize(app)?.takeIf { !busy }?.let { Formatter.formatShortFileSize(context, it) }
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().testTag("app-${app.packageName}"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // An outline, as the words on it have to stay readable in every palette.
+        border = if (selected || highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = modifier.fillMaxWidth().testTag("app-${app.packageName}").semantics { if (selected) this.selected = true },
     ) {
         Column(
             Modifier.clickable(onClickLabel = AppLanguage.text("Details"), onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),

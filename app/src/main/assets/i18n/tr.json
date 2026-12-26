@@ -172,5 +172,9 @@
   "Deep sea": "Derin deniz",
   "Search every change": "Tüm değişikliklerde ara",
   "No change mentions that": "Hiçbir değişiklikte bu geçmiyor",
-  "Release notes are written in English, so search for English words.": "Sürüm notları İngilizce yazılır, bu yüzden İngilizce kelimeler arayın."
+  "Release notes are written in English, so search for English words.": "Sürüm notları İngilizce yazılır, bu yüzden İngilizce kelimeler arayın.",
+  "See what to do": "Ne yapılacağını gör",
+  "Not now": "Şimdi değil",
+  "Android blocks Cuttle Apps in the background": "Android, Cuttle Apps'i arka planda engelliyor",
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "Saatlik denetim çalışamıyor. Android'in Cuttle Apps ayarlarında Pil'i bulun ve Kısıtlanmamış'ı seçin."
 }

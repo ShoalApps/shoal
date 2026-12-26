@@ -39,6 +39,7 @@ object CheckUp {
     private const val HOUR = 60 * 60 * 1000L
     /** Android bunches checks together to save the battery, so a few hours is still normal. */
     private const val LATE = 6 * HOUR
+    private const val DAY = 24 * HOUR
     private const val LITTLE_SPACE = 300_000_000L
 
     fun look(context: Context, githubAnswers: Boolean?, method: Installer.Method?, now: Long = System.currentTimeMillis()): Facts {
@@ -82,7 +83,7 @@ object CheckUp {
             else {
                 val late = now - lastHourly > LATE && installedFor > LATE
                 when {
-                    backgroundBlocked -> add(Finding("Android blocks it in the background", "The hourly check can't run. On the next page, find Battery and choose Unrestricted.", Fix.APP_PAGE))
+                    backgroundBlocked -> add(Finding("Android blocks Cuttle Apps in the background", "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.", Fix.APP_PAGE))
                     !batteryUnlimited -> add(Finding("Battery optimisation is on", "Android can put off the hourly check, sometimes for days.", Fix.BATTERY))
                     else -> add(Finding("No battery limits"))
                 }
@@ -97,6 +98,26 @@ object CheckUp {
             add(if (space >= LITTLE_SPACE) Finding("Enough space for downloads") else Finding("Space is running low", "Only ${amount(space)} left on this phone.", Fix.SPACE))
             if (held.isNotEmpty()) add(Finding("Keeping a version: ${held.joinToString()}", "It won't update until you turn that off on its page."))
         }
+    }
+
+    /**
+     * The one thing worth saying without being asked, or null. Only what stops updates from arriving
+     * by themselves counts, and only once that's lasted: a night without a check is nothing unusual,
+     * and a new install still has its questions to ask. What's in [aside] isn't brought up.
+     */
+    fun notice(facts: Facts, now: Long, silent: Boolean, aside: Set<String>, ago: (Long) -> String, amount: (Long) -> String): Finding? {
+        if (!facts.automatic) return null
+        val settled = facts.installedFor > DAY
+        val worth = buildList {
+            if (facts.backgroundBlocked || (settled && now - facts.lastHourly > DAY)) add(Fix.APP_PAGE)
+            if (settled) add(Fix.INSTALLING)
+            add(Fix.DATA_SAVER)
+            // Silent installs have nothing to ask.
+            if (settled && !silent) add(Fix.NOTIFICATIONS)
+            add(Fix.SPACE)
+        }.filter { it.name !in aside }
+        val found = findings(facts, now, ago, amount)
+        return worth.firstNotNullOfOrNull { fix -> found.find { it.fix == fix } }
     }
 
     /** For a bug report, always in English. */

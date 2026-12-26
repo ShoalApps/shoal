@@ -572,6 +572,19 @@ def main():
     shot("japanese_settings")
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
+    # What keeps updates away is said on the home screen, until it's put aside.
+    shell(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND ignore")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    wait("the home screen to say what's wrong", lambda: find("Android blocks Cuttle Apps in the background"))
+    shot("home_notice")
+    tap(find("See what to do"))
+    wait("the check-up", lambda: find("Check-up") and find("Android blocks Cuttle Apps in the background"))
+    shell("input keyevent BACK")
+    tap(wait("the card again", lambda: find("Not now")))
+    wait("the card to go", lambda: (lambda seen: find("Settings", seen=seen) and not find("Not now", seen=seen))(nodes()))
+    shell(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND allow")
+
     # The check-up finds what's in the way, and the button for it helps.
     shell(f"cmd appops set {PKG} REQUEST_INSTALL_PACKAGES deny")
     shell(f"am force-stop {PKG}")
