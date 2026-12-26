@@ -101,6 +101,7 @@ private fun colourOf(app: ShoalApp) = when (app) {
 
 private fun backdrop(app: ShoalApp) = colourOf(app).let { Brush.verticalGradient(listOf(it, lerp(it, Color.Black, .45f))) }
 
+@Composable
 private fun describe(app: ShoalApp, i: Int) = AppLanguage.text("Picture ${i + 1} of ${app.name}")
 
 /** A row of cards in the app's colour, each a picture with what it shows above it. Tapping one fills the screen with it. */
