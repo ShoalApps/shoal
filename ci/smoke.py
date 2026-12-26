@@ -44,7 +44,9 @@ def note(message):
 def fail(message):
     shot("failed")
     note(f"FAILED: {message}")
-    note(shell("logcat -d -s CuttleApps"))
+    note(shell("logcat -d -s CuttleApps WM-WorkerWrapper WM-SystemJobScheduler WM-GreedyScheduler"))
+    # Why Android hasn't started the hourly check, if it hasn't.
+    note("\n".join(shell(f"dumpsys jobscheduler {PKG}").splitlines()[:80]))
     note(shell("logcat -d -t 400"))
     sys.exit(1)
 
