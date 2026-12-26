@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -148,7 +149,7 @@ private fun PictureViewer(app: ShoalApp, shots: List<Picture>, first: Int, onClo
                 shots[pager.currentPage].caption, Modifier.fillMaxWidth().padding(horizontal = 24.dp), color = Color.White, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             )
-            HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), userScrollEnabled = !zoomed) { i ->
+            HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).clipToBounds(), userScrollEnabled = !zoomed) { i ->
                 ZoomablePicture(shots[i].image, describe(app, i), pager.currentPage == i, onZoomed = { zoomed = it }, onClose = onClose)
             }
             if (shots.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -410,6 +410,8 @@ def main():
     shell("settings put global animator_duration_scale 0")
     shell(f"am force-stop {PKG}")
     open_app()
+    # On a fast connection it could all arrive between two looks at the screen. This is about 4 MB a second.
+    adb("emu", "network", "speed", "30000")
     tap(wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube")))
     reached = wait("part of CuttleTube", far_enough, 240)
     shell(f"am force-stop {PKG}")
@@ -431,6 +433,7 @@ def main():
     shell("cmd statusbar collapse")
     if "DownloadService" not in shell(f"dumpsys activity services {PKG}"):
         note("The download was already over")
+    adb("emu", "network", "speed", "full")
     wait("CuttleTube to be ready to install", lambda: "Ready to install: CuttleTube" in shell("dumpsys notification --noredact"), 240)
     if PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity"):
         fail("Cuttle Apps came to the front by itself")
