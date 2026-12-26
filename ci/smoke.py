@@ -308,8 +308,20 @@ def main():
     shot("share")
     shell("input keyevent BACK")
     time.sleep(1.5)
-    tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
-    shot("picture")
+    # Two quick taps make a picture larger and one closes it. The emulator can be too slow to tap twice in
+    # a third of a second, which closes it too, so this gets a few tries.
+    for attempt in range(4):
+        tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
+        time.sleep(1)
+        if attempt == 0:
+            shot("picture")
+        shell("input tap 540 1200 & sleep 0.12; input tap 540 1200; wait")
+        time.sleep(1.5)
+        if any(n[0] == "Picture 1 of CuttleNotes" for n in nodes()):
+            break
+    else:
+        fail("tapping a picture twice closed it")
+    shot("picture_larger")
     shell("input keyevent BACK")
     time.sleep(1)
     scroll_to("Uninstall")
@@ -357,6 +369,7 @@ def main():
     shot("icon_gliding")
     shell("settings put global animator_duration_scale 0")
     wait("CuttleTube's page", lambda: find("Version"))
+    shot("cuttletube_page")
     shell("input keyevent BACK")
     wait("the list of apps again", lambda: find("Settings"))
 
@@ -397,6 +410,8 @@ def main():
     shell("settings put global animator_duration_scale 0")
     shell(f"am force-stop {PKG}")
     open_app()
+    # On a fast connection it could all arrive between two looks at the screen. This is about 4 MB a second.
+    adb("emu", "network", "speed", "30000")
     tap(wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube")))
     reached = wait("part of CuttleTube", far_enough, 240)
     shell(f"am force-stop {PKG}")
@@ -418,6 +433,7 @@ def main():
     shell("cmd statusbar collapse")
     if "DownloadService" not in shell(f"dumpsys activity services {PKG}"):
         note("The download was already over")
+    adb("emu", "network", "speed", "full")
     wait("CuttleTube to be ready to install", lambda: "Ready to install: CuttleTube" in shell("dumpsys notification --noredact"), 240)
     if PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity"):
         fail("Cuttle Apps came to the front by itself")

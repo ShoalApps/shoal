@@ -259,5 +259,17 @@
   "Android confirms each install. On Android 12 and later, apps installed from here can update without asking. For fully silent updates, use Shevery (a Material 3 take on Shizuku) or root.": "O Android confirma cada instalação. A partir do Android 12, apps instalados por aqui podem ser atualizados sem perguntar. Para atualizações totalmente silenciosas, use o Shevery (o Shizuku em Material 3) ou root.",
   "Android lets Cuttle Apps update apps it installed without asking, on Android 12 and later. Some updates still need one tap, unless you use Shevery, Shizuku or root.": "A partir do Android 12, o Cuttle Apps pode atualizar sem perguntar os apps que instalou. Algumas atualizações ainda precisam de um toque, a menos que você use Shevery, Shizuku ou root.",
   "Moving to a slower channel doesn't go back a version. Apps update again once the channel catches up.": "Mudar para um canal mais lento não volta a versão. Os apps voltam a ser atualizados quando o canal os alcançar.",
-  "Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.": "Vale a pena se os lembretes ou notificações de um app chegam atrasados. Abra a página dele, encontre Bateria e escolha Sem restrições."
+  "Worth doing if an app's reminders or notifications arrive late. Open its page, then find Battery and choose Unrestricted.": "Vale a pena se os lembretes ou notificações de um app chegam atrasados. Abra a página dele, encontre Bateria e escolha Sem restrições.",
+  "Your notes, side by side": "Suas notas, lado a lado",
+  "Plain Markdown files you keep": "Arquivos Markdown simples, que são seus",
+  "See how your notes join up": "Veja como suas notas se conectam",
+  "Watch without the sponsors": "Assista sem os patrocínios",
+  "A feed just for learning": "Um feed só para aprender",
+  "Choose what gets skipped": "Escolha o que é pulado",
+  "Save whole playlists to your phone": "Salve playlists inteiras no celular",
+  "Bluesky, RSS and X in one place": "Bluesky, RSS e X em um só lugar",
+  "Every update in one tap": "Cada atualização com um toque",
+  "Updates on your home screen": "Atualizações na sua tela inicial",
+  "See what changed in every app": "Veja o que mudou em cada app",
+  "Pick your apps and go": "Escolha seus apps e pronto"
 }
