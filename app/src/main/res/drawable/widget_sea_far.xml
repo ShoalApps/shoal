@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's sea behind the cuttlefish. Tinted and stretched to fit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="300dp" android:height="64dp" android:viewportWidth="300" android:viewportHeight="64">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha=".16" android:pathData="M0,64L0,20.76C12.50,19.95 25.00,16.94 37.50,14.45C50.00,11.97 62.50,10.44 75.00,11.24C87.50,12.05 100.00,15.06 112.50,17.55C125.00,20.03 137.50,21.56 150.00,20.76C162.50,19.95 175.00,16.94 187.50,14.45C200.00,11.97 212.50,10.44 225.00,11.24C237.50,12.05 250.00,15.06 262.50,17.55C275.00,20.03 287.50,21.56 300.00,20.76L300,64Z"/>
+</vector>
