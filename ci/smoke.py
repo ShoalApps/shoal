@@ -673,9 +673,11 @@ def main():
     # Mobile data only comes back afterwards, or the check could run on that and leave the download for Wi-Fi.
     shell("svc wifi enable")
     wait("a connection", lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity | grep 'Active default network'")))
-    time.sleep(8)
-    # Android holds back an app that isn't on screen, so its first check is started here.
-    run_jobs()
+    # Android may hold back an app that isn't on screen, and then its first check is started here. Not otherwise:
+    # that would use up the second try, which can be started early only once.
+    time.sleep(20)
+    if "Hourly check" not in shell("logcat -d -s CuttleApps"):
+        run_jobs()
     wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 180)
     if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
         fail("CuttleNotes was closed while in use")
