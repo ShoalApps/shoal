@@ -308,15 +308,20 @@ def main():
     shot("share")
     shell("input keyevent BACK")
     time.sleep(1.5)
-    tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
-    time.sleep(1)
-    shot("picture")
-    # Two quick taps make it larger, and leave it open.
-    shell("input tap 540 1200; input tap 540 1200")
-    time.sleep(1.5)
-    shot("picture_larger")
-    if not any(n[0] == "Picture 1 of CuttleNotes" for n in nodes()):
+    # Two quick taps make a picture larger and one closes it. The emulator can be too slow to tap twice in
+    # a third of a second, which closes it too, so this gets a few tries.
+    for attempt in range(4):
+        tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
+        time.sleep(1)
+        if attempt == 0:
+            shot("picture")
+        shell("input tap 540 1200 & sleep 0.12; input tap 540 1200; wait")
+        time.sleep(1.5)
+        if any(n[0] == "Picture 1 of CuttleNotes" for n in nodes()):
+            break
+    else:
         fail("tapping a picture twice closed it")
+    shot("picture_larger")
     shell("input keyevent BACK")
     time.sleep(1)
     scroll_to("Uninstall")

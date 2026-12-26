@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -188,14 +189,14 @@ private fun ZoomablePicture(@DrawableRes image: Int, description: String, curren
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val painter = painterResource(image)
         Image(
-            painterResource(image), description,
+            painter, description,
             Modifier.graphicsLayer {
                 val shift = within(moved, scale.value)
                 scaleX = scale.value; scaleY = scale.value
                 translationX = shift.x; translationY = shift.y
-            }.clip(RoundedCornerShape(24.dp)),
-            contentScale = ContentScale.Fit,
+            }.aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height).clip(RoundedCornerShape(24.dp)),
         )
     }
 }
