@@ -67,7 +67,7 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Verified
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -> Unit = {}, onCheckUp: () -> Unit = {}) {
     val context = LocalContext.current
     val store = Graph.store
     val s by store.settings.collectAsState()
@@ -115,6 +115,7 @@ fun SettingsScreen(onBack: () -> Unit, onSetup: () -> Unit = {}, onHistory: () -
             }
             group("Background updates") {
                 row { sh -> Link("Set up Cuttle Apps", "Battery, background updates and permissions", sh) { onSetup() } }
+                row { sh -> Link("Check-up", "Finds out why updates aren't arriving", sh) { onCheckUp() } }
                 if (canAddWidget) row { sh -> Link("Add the widget", "See and start updates from your home screen", sh) { addWidget(context) } }
                 if (UpdateTile.canAdd) row { sh -> Link("Add the Quick Settings tile", "Lights up when there are updates, and starts them with a tap", sh) { UpdateTile.add(context) } }
                 row { sh -> Link("Update history", "Installs, updates and failures", sh) { onHistory() } }

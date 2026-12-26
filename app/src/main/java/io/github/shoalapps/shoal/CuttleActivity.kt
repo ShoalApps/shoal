@@ -16,6 +16,7 @@ import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.ui.AccountsScreen
 import io.github.shoalapps.shoal.ui.AppPage
 import io.github.shoalapps.shoal.ui.ChangesScreen
+import io.github.shoalapps.shoal.ui.CheckUpScreen
 import io.github.shoalapps.shoal.ui.HomeScreen
 import io.github.shoalapps.shoal.ui.ManagerTheme
 import io.github.shoalapps.shoal.ui.Screens
@@ -30,7 +31,7 @@ class CuttleActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(io.github.shoalapps.shoal.AppLanguage.wrap(base)) }
     /** The app whose "Check for updates" opened the Manager, if any. */
     private val highlight = mutableStateOf<String?>(null)
-    /** The screens open, the one showing last; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history, shoal://changes, shoal://app/<package>). */
+    /** The screens open, the one showing last; the widget and launcher shortcuts can ask for one (shoal://accounts, shoal://history, shoal://changes, shoal://checkup, shoal://app/<package>). */
     private val stack = mutableStateOf(HOME)
 
     /** "Update" on a notification or "Update all" on the widget was tapped, and the home screen hasn't started yet. */
@@ -79,7 +80,8 @@ class CuttleActivity : ComponentActivity() {
         if (app != null) AppPage(app, onBack = back)
         else when (name) {
             "setup" -> SetupScreen(onDone = back)
-            "settings" -> SettingsScreen(onBack = back, onSetup = { show("setup") }, onHistory = { open("history") })
+            "settings" -> SettingsScreen(onBack = back, onSetup = { show("setup") }, onHistory = { open("history") }, onCheckUp = { open("checkup") })
+            "checkup" -> CheckUpScreen(onBack = back)
             "history" -> UpdateHistoryScreen(onBack = back)
             "changes" -> ChangesScreen(onBack = back, onApp = { open(APP + it.packageName) })
             BESIDE -> ChangesScreen(onBack = null, onApp = { open(APP + it.packageName) })
@@ -100,7 +102,7 @@ class CuttleActivity : ComponentActivity() {
     private fun show(name: String) {
         stack.value = when (name) {
             "home" -> HOME
-            "history" -> HOME + "settings" + name
+            "history", "checkup" -> HOME + "settings" + name
             else -> HOME + name
         }
     }
@@ -108,7 +110,7 @@ class CuttleActivity : ComponentActivity() {
     /** How far in a screen is, which decides the way it moves. */
     private fun depth(name: String) = when {
         name == "home" || name == BESIDE -> 0
-        name == "history" || name.startsWith(APP) -> 2
+        name == "history" || name == "checkup" || name.startsWith(APP) -> 2
         else -> 1
     }
 
@@ -140,7 +142,7 @@ class CuttleActivity : ComponentActivity() {
     private fun screenFrom(intent: Intent?) {
         val link = intent?.data?.takeIf { it.scheme == "shoal" } ?: return
         when (val host = link.host) {
-            "accounts", "history", "changes" -> show(host)
+            "accounts", "history", "changes", "checkup" -> show(host)
             "app" -> Catalog.of(link.lastPathSegment.orEmpty())?.let { show(APP + it.packageName) }
         }
     }

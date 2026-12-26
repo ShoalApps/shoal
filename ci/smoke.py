@@ -541,6 +541,21 @@ def main():
     shot("german_settings")
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
+    # The check-up finds what's in the way, and the button for it helps.
+    shell(f"cmd appops set {PKG} REQUEST_INSTALL_PACKAGES deny")
+    shell(f"am force-stop {PKG}")
+    open_app("-a android.intent.action.VIEW", "-d shoal://checkup")
+    wait("the check-up to finish", lambda: any("to look at" in n[0] for n in nodes()))
+    if not find("Not allowed to install updates"):
+        fail("the check-up missed that installing isn't allowed")
+    shot("checkup")
+    shell(f"cmd appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    shell(f"dumpsys deviceidle whitelist +{PKG}")
+    tap(find("Check again"))
+    wait("the check-up to notice", lambda: find("Allowed to install updates"))
+    time.sleep(2)
+    shot("checkup_better")
+
     # Another colour of the icon, which changes after leaving, then the first one again.
     def launcher_icons():
         found = shell(f"cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}")

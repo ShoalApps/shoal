@@ -1,10 +1,6 @@
 [
   {
-    "title": "Choose your icon",
-    "body": "Cuttle Apps' icon now comes in seven colours, from Reef to Deep sea. Pick yours in Settings, under Appearance."
-  },
-  {
-    "title": "Installs wait for you",
-    "body": "If you leave while Android is asking about an install, a notification now leads you back to it."
+    "title": "Check-up",
+    "body": "Updates not arriving? Settings has a check-up that goes through everything they depend on, from your connection to Android's battery limits, and has a button to fix what's in the way."
   }
 ]

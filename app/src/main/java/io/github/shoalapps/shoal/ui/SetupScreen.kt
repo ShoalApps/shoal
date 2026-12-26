@@ -114,17 +114,11 @@ fun SetupScreen(onDone: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(watcher) }
     }
     val packageUri = Uri.parse("package:${context.packageName}")
-    /** Opens the first of these pages the phone has, or else Cuttle Apps' own page in Settings. */
-    fun open(vararg pages: Intent) {
-        for (page in listOf(*pages, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))) {
-            if (runCatching { context.startActivity(page) }.isSuccess) return
-        }
-    }
-    fun openNotificationSettings() = open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    fun open(vararg pages: Intent) = openFirst(context, *pages)
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         tick++
         // Once it's been refused for good, Android says no without asking, so only Settings can change it.
-        if (!granted && (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false) openNotificationSettings()
+        if (!granted && (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false) openNotificationSettings(context)
     }
     tick.let { }
     val others = Catalog.apps.filter { it != Catalog.manager && it.packageName.let { p -> runCatching { context.packageManager.getPackageInfo(p, 0) }.isSuccess } }
@@ -157,7 +151,7 @@ fun SetupScreen(onDone: () -> Unit) {
                     open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
                 Step("Notifications", "Tells you when updates are ready, or when one needs a tap.", notificationsAllowed(context), "Allow") {
-                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings()
+                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings(context)
                 }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
