@@ -7,9 +7,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalConfiguration
 import io.github.shoalapps.shoal.data.Catalog
 import io.github.shoalapps.shoal.ui.AccountsScreen
 import io.github.shoalapps.shoal.ui.AppPage
@@ -19,6 +21,7 @@ import io.github.shoalapps.shoal.ui.ManagerTheme
 import io.github.shoalapps.shoal.ui.Screens
 import io.github.shoalapps.shoal.ui.SettingsScreen
 import io.github.shoalapps.shoal.ui.SetupScreen
+import io.github.shoalapps.shoal.ui.TwoPanes
 import io.github.shoalapps.shoal.ui.UpdateHistoryScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,22 +59,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by Graph.store.settings.collectAsState()
             ManagerTheme(settings) {
-                Screens(stack.value, ::depth, onBack = ::back) { name ->
-                    // A screen on its way out no longer answers taps.
-                    fun open(next: String) { if (stack.value.last() == name) stack.value += next }
-                    val back = { if (stack.value.last() == name) back() }
-                    val app = name.removePrefix(APP).takeIf { it != name }?.let(Catalog::of)
-                    if (app != null) AppPage(app, onBack = back)
-                    else when (name) {
-                        "setup" -> SetupScreen(onDone = back)
-                        "settings" -> SettingsScreen(onBack = back, onSetup = { show("setup") }, onHistory = { open("history") })
-                        "history" -> UpdateHistoryScreen(onBack = back)
-                        "changes" -> ChangesScreen(onBack = back, onApp = { open(APP + it.packageName) })
-                        "accounts" -> AccountsScreen(onBack = back)
-                        else -> HomeScreen(highlight.value, onSettings = { open("settings") }, onAccounts = { open("accounts") }, onChanges = { open("changes") }, onApp = { open(APP + it.packageName) }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false })
-                    }
-                }
+                val wide = LocalConfiguration.current.screenWidthDp >= WIDE && stack.value.last() != "setup"
+                if (wide) TwoPanes(
+                    list = { Screen("home", wide = true) },
+                    // Only what's over the list is on the right; with nothing there, it has what changed lately.
+                    beside = { Screens(listOf(BESIDE) + stack.value.drop(1), ::depth, onBack = ::back) { Screen(it, wide = true) } },
+                ) else Screens(stack.value, ::depth, onBack = ::back) { Screen(it, wide = false) }
             }
+        }
+    }
+
+    @Composable
+    private fun Screen(name: String, wide: Boolean) {
+        // A screen on its way out no longer answers taps. The list in the left pane always does.
+        fun showing() = stack.value.last() == name || (wide && name == "home") || (name == BESIDE && stack.value.last() == "home")
+        fun open(next: String) { if (showing()) stack.value = (if (name == "home") HOME else stack.value) + next }
+        val back = { if (showing()) back() }
+        val app = name.removePrefix(APP).takeIf { it != name }?.let(Catalog::of)
+        if (app != null) AppPage(app, onBack = back)
+        else when (name) {
+            "setup" -> SetupScreen(onDone = back)
+            "settings" -> SettingsScreen(onBack = back, onSetup = { show("setup") }, onHistory = { open("history") })
+            "history" -> UpdateHistoryScreen(onBack = back)
+            "changes" -> ChangesScreen(onBack = back, onApp = { open(APP + it.packageName) })
+            BESIDE -> ChangesScreen(onBack = null, onApp = { open(APP + it.packageName) })
+            "accounts" -> AccountsScreen(onBack = back)
+            else -> HomeScreen(
+                highlight.value, onSettings = { open("settings") }, onAccounts = { open("accounts") }, onChanges = { if (wide) show("home") else open("changes") },
+                onApp = { open(APP + it.packageName) }, updateAsked = updateAsked.value, onUpdateStarted = { updateAsked.value = false },
+            )
         }
     }
 
@@ -91,7 +107,7 @@ class MainActivity : ComponentActivity() {
 
     /** How far in a screen is, which decides the way it moves. */
     private fun depth(name: String) = when {
-        name == "home" -> 0
+        name == "home" || name == BESIDE -> 0
         name == "history" || name.startsWith(APP) -> 2
         else -> 1
     }
@@ -149,6 +165,10 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PACKAGE = "package"
         /** An app's page, followed by its package name. */
         private const val APP = "app:"
+        /** What's new, when it's there because nothing else is open. */
+        private const val BESIDE = "beside"
+        /** From this many dp across there's room for the list and another screen. */
+        private const val WIDE = 840
         private const val STATE_SCREENS = "screens"
         private val HOME = listOf("home")
     }

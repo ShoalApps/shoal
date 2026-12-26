@@ -53,9 +53,9 @@ import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** What changed lately in every Cuttle app, newest first. */
+/** What changed lately in every Cuttle app, newest first. Without [onBack], it is there to stay. */
 @Composable
-fun ChangesScreen(onBack: () -> Unit, onApp: (ShoalApp) -> Unit) {
+fun ChangesScreen(onBack: (() -> Unit)?, onApp: (ShoalApp) -> Unit) {
     var only by rememberSaveable { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
@@ -84,7 +84,7 @@ fun ChangesScreen(onBack: () -> Unit, onApp: (ShoalApp) -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("What's new") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+            navigationIcon = { onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } } },
         )
     }) { pad ->
         LazyColumn(

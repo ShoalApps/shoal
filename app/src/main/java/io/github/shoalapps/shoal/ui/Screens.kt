@@ -17,7 +17,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -95,6 +106,16 @@ internal fun Screens(stack: List<String>, depth: (String) -> Int, onBack: () -> 
                 kept.SaveableStateProvider(shown) { content(shown) }
             }
         }
+    }
+}
+
+/** The list of apps on the left, and whatever is open [beside] it. */
+@Composable
+internal fun TwoPanes(list: @Composable () -> Unit, beside: @Composable () -> Unit) {
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
+        // The system's bars on one side don't take room from the pane on the other.
+        Box(Modifier.width(400.dp).consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.End))) { list() }
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Start))) { beside() }
     }
 }
 
