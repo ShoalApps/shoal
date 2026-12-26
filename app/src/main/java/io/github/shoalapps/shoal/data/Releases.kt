@@ -34,6 +34,9 @@ object Releases {
     private fun repoOf(app: ShoalApp): String =
         runCatching { org.json.JSONObject(saved.getString(app.packageName, null) ?: "").getString("page") }.getOrNull()?.let(::repoIn) ?: app.repo
 
+    /** Downloads the app's newest release in any browser. */
+    fun shareLink(app: ShoalApp) = "https://github.com/${repoOf(app)}/releases/latest/download/${app.newAsset ?: app.asset}"
+
     /** "owner/name" from a release page's address, or null if it isn't one. */
     internal fun repoIn(page: String): String? =
         Regex("""https://github\.com/([\w.-]+/[\w.-]+)/releases/.*""").matchEntire(page)?.groupValues?.get(1)

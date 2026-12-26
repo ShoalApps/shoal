@@ -1,5 +1,9 @@
 [
   {
+    "title": "Share an app",
+    "body": "Open an app's page and tap Share for a code a friend can scan with their camera to download it, or send them the link."
+  },
+  {
     "title": "A tile in Quick Settings",
     "body": "Swipe down from the top of the screen and the cuttlefish tile lights up when there are updates. Tap it to start them. Add it from Settings → Add the Quick Settings tile."
   }

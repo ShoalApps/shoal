@@ -31,6 +31,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -94,11 +95,16 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
     val install = { download(listOf(app)) { Graph.startInstall(app, it) } }
     val shots = pictures(app)
     var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { Graph.checkIfStale() }
     fun open(intent: Intent) = runCatching { context.startActivity(intent) }
 
     Scaffold(topBar = {
-        TopAppBar(title = {}, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
+        TopAppBar(
+            title = {},
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+            actions = { IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, "Share") } },
+        )
     }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).wrapContentWidth().widthIn(max = 720.dp),
@@ -158,6 +164,7 @@ fun AppPage(app: ShoalApp, onBack: () -> Unit) {
             }
         }
     }
+    if (sharing) ShareSheet(app) { sharing = false }
     viewing?.let { first -> PictureViewer(app, shots, first) { viewing = null } }
 }
 

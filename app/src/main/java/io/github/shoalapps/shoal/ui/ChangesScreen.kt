@@ -51,6 +51,7 @@ import io.github.shoalapps.shoal.data.Changelog
 import io.github.shoalapps.shoal.data.Releases
 import io.github.shoalapps.shoal.data.ShoalApp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /** What changed lately in every Cuttle app, newest first. */
 @Composable
@@ -64,11 +65,18 @@ fun ChangesScreen(onBack: () -> Unit, onApp: (ShoalApp) -> Unit) {
     LaunchedEffect(attempt) {
         loading = true
         failed = false
-        for (app in Catalog.apps) {
-            try { Changelog.load(app, Graph.states[app.packageName]?.latest?.build, again = attempt > 0) }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { failed = true }
+        var left = Catalog.apps
+        // A connection that comes and goes gets a few chances before you're asked to try again.
+        for (pause in listOf(0L, 2_000L, 6_000L)) {
+            delay(pause)
+            left = left.filter { app ->
+                try { Changelog.load(app, Graph.states[app.packageName]?.latest?.build, again = attempt > 0 || pause > 0); false }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { true }
+            }
+            if (left.isEmpty()) break
         }
+        failed = left.isNotEmpty()
         loading = false
     }
     LaunchedEffect(entries) { entries.firstOrNull()?.let { Graph.store.sawChanges(it.second.published) } }
