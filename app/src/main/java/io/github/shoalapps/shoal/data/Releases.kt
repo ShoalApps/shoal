@@ -124,7 +124,7 @@ object Releases {
             .url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=30")
             .build()
         http.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "Couldn't load release notes" }
+            if (!response.isSuccessful) return@withContext feed(http, app)
             val entries = org.json.JSONArray(response.body?.string() ?: error("Missing release notes"))
             (0 until entries.length()).mapNotNull { index ->
                 val entry = entries.getJSONObject(index)
@@ -134,6 +134,13 @@ object Releases {
             }.distinctBy { it.build }.sortedByDescending { it.build }
         }
     }
+
+    /** For when GitHub's API has answered too many people at this address. */
+    private fun feed(http: OkHttpClient, app: ShoalApp): List<Note> =
+        http.newCall(Request.Builder().url("https://github.com/${repoOf(app)}/releases.atom").build()).execute().use { response ->
+            check(response.isSuccessful) { "Couldn't load release notes" }
+            ReleaseFeed.read(response.body?.string() ?: error("Missing release notes"))
+        }
 
     /** The build a release's notes describe, or null if the release shouldn't be listed. */
     internal fun notedBuild(tag: String, draft: Boolean): Int? =

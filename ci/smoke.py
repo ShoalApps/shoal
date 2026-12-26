@@ -350,10 +350,19 @@ def main():
     wait("the list of apps again", lambda: find("Settings"))
 
     # A big download, with animations on to see the loading bar move. Stopping the app ends it.
-    shell("settings put global animator_duration_scale 1")
+    # Nothing can be read while the sea moves, so the button is found first.
     shell(f"am force-stop {PKG}")
     open_app()
     button = wait("CuttleTube to be offered", lambda: find("Install", near="CuttleTube"))
+    time.sleep(3)
+    button = find("Install", near="CuttleTube") or button
+    shell("settings put global animator_duration_scale 1")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    shot("sea")
+    shell("input tap 540 650")
+    time.sleep(.5)
+    shot("lap")
     shell(f"input tap {button[1]} {button[2]}")
     for _ in range(4):
         shot("downloading")

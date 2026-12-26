@@ -63,6 +63,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Says what a failed test expected, not just where it failed.
+        unitTests.all { it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     }
 }
 
