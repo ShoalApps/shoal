@@ -1,6 +1,6 @@
 {
   "sv": {
-    "translated": 183,
+    "translated": 304,
     "total": 377,
     "automatic": true
   },
@@ -25,7 +25,7 @@
     "automatic": true
   },
   "pt": {
-    "translated": 348,
+    "translated": 350,
     "total": 377,
     "automatic": true
   },
@@ -70,7 +70,7 @@
     "automatic": false
   },
   "es": {
-    "translated": 347,
+    "translated": 349,
     "total": 377,
     "automatic": true
   },
@@ -110,7 +110,7 @@
     "automatic": true
   },
   "de": {
-    "translated": 352,
+    "translated": 354,
     "total": 377,
     "automatic": true
   },
@@ -130,12 +130,12 @@
     "automatic": false
   },
   "ja": {
-    "translated": 183,
+    "translated": 304,
     "total": 377,
     "automatic": true
   },
   "pt-BR": {
-    "translated": 343,
+    "translated": 345,
     "total": 377,
     "automatic": true
   },
@@ -285,7 +285,7 @@
     "automatic": true
   },
   "ru": {
-    "translated": 183,
+    "translated": 304,
     "total": 377,
     "automatic": true
   },
@@ -295,7 +295,7 @@
     "automatic": false
   },
   "tr": {
-    "translated": 183,
+    "translated": 304,
     "total": 377,
     "automatic": true
   },
@@ -345,7 +345,7 @@
     "automatic": false
   },
   "ko": {
-    "translated": 183,
+    "translated": 304,
     "total": 377,
     "automatic": true
   },
@@ -360,7 +360,7 @@
     "automatic": false
   },
   "pl": {
-    "translated": 351,
+    "translated": 353,
     "total": 377,
     "automatic": true
   },
@@ -385,7 +385,7 @@
     "automatic": false
   },
   "it": {
-    "translated": 349,
+    "translated": 351,
     "total": 377,
     "automatic": true
   },
@@ -475,7 +475,7 @@
     "automatic": true
   },
   "fr": {
-    "translated": 348,
+    "translated": 350,
     "total": 377,
     "automatic": true
   },
@@ -495,7 +495,7 @@
     "automatic": true
   },
   "nl": {
-    "translated": 351,
+    "translated": 353,
     "total": 377,
     "automatic": true
   },

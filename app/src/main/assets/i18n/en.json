@@ -91,8 +91,6 @@
   "Done": "Done",
   "Download": "Download",
   "Download failed ({0})": "Download failed ({0})",
-  "Download paused by network settings": "Download paused by network settings",
-  "Download paused. Connect to an allowed network; Data Saver takes precedence.": "Download paused. Connect to an allowed network; Data Saver takes precedence.",
   "Downloading {0}%": "Downloading {0}%",
   "Downloads": "Downloads",
   "Downloads on Wi-Fi, one tap for all of them": "Downloads on Wi-Fi, one tap for all of them",
@@ -375,5 +373,7 @@
   "Report a problem": "Report a problem",
   "Starts a GitHub issue with your phone and versions filled in": "Starts a GitHub issue with your phone and versions filled in",
   "Suggest an idea": "Suggest an idea",
-  "Something new, or a better way to do something": "Something new, or a better way to do something"
+  "Something new, or a better way to do something": "Something new, or a better way to do something",
+  "You're on mobile data. Try again to use it just this once.": "You're on mobile data. Try again to use it just this once.",
+  "The connection changed during the download": "The connection changed during the download"
 }

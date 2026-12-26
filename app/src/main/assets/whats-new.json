@@ -1,6 +1,10 @@
 [
   {
-    "title": "Report a problem",
-    "body": "Every app's page can now report a problem or suggest an idea. It opens GitHub's form with the app, its build, your Android version and your phone already filled in, and nothing is sent until you send it."
+    "title": "Five languages finished",
+    "body": "Russian, Turkish, Japanese, Korean and Swedish now cover the app pages, the check-up, accounts and error messages as well, instead of falling back to English."
+  },
+  {
+    "title": "Installing while you leave Wi-Fi",
+    "body": "Tap Install just as your phone changes networks and it waits a moment instead of giving up. If a download can't go on, it now says plainly why."
   }
 ]

@@ -321,7 +321,7 @@ object Graph {
         } catch (e: Exception) {
             // A cancelled download fails with a network error, or simply stops.
             currentCoroutineContext().ensureActive()
-            Result.failure(e)
+            Result.failure(if (e is Releases.Paused) IllegalStateException(NetworkPolicy.whyNot()) else e)
         }
         currentCoroutineContext().ensureActive()
         if (background && downloaded.isSuccess && InUse.check(this.app, app)) {

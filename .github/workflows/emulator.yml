@@ -20,8 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Android 16 shows downloads in its own way, so a pull request has a look at that as well.
-        include: ${{ fromJSON(inputs.over-last-release && '[{"api":35,"part":"all","branch":"ci-shots"}]' || '[{"api":35,"part":"all","branch":"ci-shots"},{"api":36,"part":"downloads","branch":"ci-shots-downloads"}]') }}
+        # A pull request has a look at other versions as well: Android 16 shows downloads in its own way, before
+        # Android 14 nothing says which app is in use, and Android 8 is the oldest there is an app for.
+        include: ${{ fromJSON(inputs.over-last-release && '[{"api":35,"part":"all","branch":"ci-shots"}]' || '[{"api":35,"part":"all","branch":"ci-shots"},{"api":36,"part":"downloads","branch":"ci-shots-downloads"},{"api":33,"part":"waits","branch":"ci-shots-waits"},{"api":26,"part":"old","branch":"ci-shots-old"}]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

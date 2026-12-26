@@ -235,4 +235,16 @@ class DownloadTest {
         assertEquals(listOf(existing.name), dir.root.list()!!.toList())
     }
 
+    @Test fun aTapBetweenTwoNetworksWaitsForTheNextOne() = runBlocking {
+        var looks = 0
+        val saved = Releases.download(client(false), release, dir.root, allowDownload = { ++looks > 3 }, online = { false }, verified = { false }, retryDelay = 0) {}
+        assertEquals(true, saved.isFile)
+    }
+
+    @Test fun mobileDataIsAskedAboutWithoutWaiting() = runBlocking {
+        try {
+            Releases.download(client(false), release, dir.root, allowDownload = { false }, online = { true }, verified = { false }, retryDelay = 60_000) {}
+            fail("Expected the download to stop")
+        } catch (_: Releases.Paused) { }
+    }
 }

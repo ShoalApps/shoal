@@ -6,7 +6,8 @@ updates an older CuttleNotes with it, then installs CuttleNotes from nothing. An
 apks/CuttleApps.apk is what's tried. If older/CuttleApps.apk is there, that's installed first and
 then updated. If apks/debug-tests.apk is there, the instrumented tests run as well.
 
-With "downloads" after it, only leaving and cancelling a download is tried, for other Android versions.
+With a word after it, only a part is tried, for other Android versions: "downloads" leaves and cancels a
+download, "waits" updates an app that's in use, and "old" opens every screen and installs an app.
 """
 import re
 import subprocess
@@ -228,9 +229,69 @@ def on_widget(text):
     return None
 
 
+def run_jobs():
+    """Starts Cuttle Apps' background jobs now, and returns them."""
+    listed = shell(f"dumpsys jobscheduler {PKG}")
+    # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
+    jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
+    note(f"Scheduled jobs: {jobs}")
+    if not jobs:
+        note("\n".join(line for line in listed.splitlines() if "JOB" in line))
+        fail("the hourly check isn't scheduled")
+    for space, job in jobs:
+        note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
+    return jobs
+
+
+def waits(screen_off=False):
+    """
+    An update that arrives while CuttleNotes is being used waits, as it would close it. WorkManager only runs
+    the hourly check early the first time, so this starts afresh, and it can't begin until there's a connection.
+    Before Android 14, only [screen_off] shows that nothing is in use.
+    """
+    adb("uninstall", NOTES)
+    shell(f"pm clear {PKG}")
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    install("older/Squill.apk", "-i", PKG)
+    shell(f"pm grant {NOTES} android.permission.POST_NOTIFICATIONS")
+    before = build_of(NOTES)
+    # Everything else has a lot to say about a lost connection, which pushes out what matters.
+    shell("logcat -G 8M; logcat -c")
+    shell("svc wifi disable; svc data disable")
+    time.sleep(5)
+    open_app()
+    shell(f"monkey -p {NOTES} -c android.intent.category.LAUNCHER 1")
+    time.sleep(5)
+    process = shell(f"pidof {NOTES}").strip()
+    # Mobile data only comes back afterwards, or the check could run on that and leave the download for Wi-Fi.
+    shell("svc wifi enable")
+    wait("a connection", lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity | grep 'Active default network'")))
+    # Android may hold back an app that isn't on screen, and then its first check is started here. Not otherwise:
+    # that would use up the second try, which can be started early only once.
+    time.sleep(20)
+    if "Hourly check" not in shell("logcat -d -s CuttleApps"):
+        run_jobs()
+    wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 180)
+    if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
+        fail("CuttleNotes was closed while in use")
+    shell("input keyevent HOME")
+    open_app()
+    get_home()
+    wait("the list to say it waits", lambda: find("Updates by itself once you're not using it"))
+    shot("update_waits")
+    shell("input keyevent HOME")
+    if screen_off:
+        shell("input keyevent SLEEP")
+    time.sleep(3)
+    run_jobs()
+    after = wait("the update once it's not in use", lambda: (lambda build: build != before and build)(build_of(NOTES)), 150)
+    note(f"CuttleNotes: {before} -> {after}, by itself after waiting")
+    shell("svc data enable")
+    crashes()
+
+
 def main():
-    # A slow emulator's launcher freezes now and then, and Android's message about it covers everything.
-    shell("settings put global hide_error_dialogs 1")
     if Path("apks/debug-tests.apk").exists():
         install("apks/debug.apk")
         install("apks/debug-tests.apk", "-t")
@@ -576,6 +637,11 @@ def main():
     tap(find("設定"))
     time.sleep(2)
     shot("japanese_settings")
+    shell(f"am force-stop {PKG}")
+    open_app("-a android.intent.action.VIEW", "-d shoal://checkup")
+    wait("the check-up in Japanese", lambda: find("GitHub は応答しています"))
+    time.sleep(2)
+    shot("japanese_checkup")
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
     # What keeps updates away is said on the home screen, until it's put aside.
@@ -637,19 +703,6 @@ def main():
     get_home()
     shot("home_dark")
 
-    def run_jobs():
-        """Starts Cuttle Apps' background jobs now, and returns them."""
-        listed = shell(f"dumpsys jobscheduler {PKG}")
-        # WorkManager's jobs are in a namespace of their own on newer Android: "JOB androidx.work.systemjobscheduler:u0a213/3: …".
-        jobs = {(space or "", job) for space, job in re.findall(rf"JOB (?:([\w.]+):)?#?u0a\d+/(\d+):[^\n]*{re.escape(PKG)}", listed)}
-        note(f"Scheduled jobs: {jobs}")
-        if not jobs:
-            note("\n".join(line for line in listed.splitlines() if "JOB" in line))
-            fail("the hourly check isn't scheduled")
-        for space, job in jobs:
-            note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
-        return jobs
-
     run_jobs()
     time.sleep(10)
     crashes()
@@ -659,46 +712,7 @@ def main():
     if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
         fail("the hourly check couldn't start")
 
-    # An update that arrives while CuttleNotes is being used waits, as it would close it. WorkManager only runs
-    # the hourly check early the first time, so this starts afresh, and it can't begin until there's a connection.
-    adb("uninstall", NOTES)
-    shell(f"pm clear {PKG}")
-    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
-    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
-    install("older/Squill.apk", "-i", PKG)
-    shell(f"pm grant {NOTES} android.permission.POST_NOTIFICATIONS")
-    before = build_of(NOTES)
-    # Everything else has a lot to say about a lost connection, which pushes out what matters.
-    shell("logcat -G 8M; logcat -c")
-    shell("svc wifi disable; svc data disable")
-    time.sleep(5)
-    open_app()
-    shell(f"monkey -p {NOTES} -c android.intent.category.LAUNCHER 1")
-    time.sleep(5)
-    process = shell(f"pidof {NOTES}").strip()
-    # Mobile data only comes back afterwards, or the check could run on that and leave the download for Wi-Fi.
-    shell("svc wifi enable")
-    wait("a connection", lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity | grep 'Active default network'")))
-    # Android may hold back an app that isn't on screen, and then its first check is started here. Not otherwise:
-    # that would use up the second try, which can be started early only once.
-    time.sleep(20)
-    if "Hourly check" not in shell("logcat -d -s CuttleApps"):
-        run_jobs()
-    wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 180)
-    if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
-        fail("CuttleNotes was closed while in use")
-    shell("input keyevent HOME")
-    open_app()
-    get_home()
-    wait("the list to say it waits", lambda: find("Updates by itself once you're not using it"))
-    shot("update_waits")
-    shell("input keyevent HOME")
-    time.sleep(3)
-    run_jobs()
-    after = wait("the update once it's not in use", lambda: (lambda build: build != before and build)(build_of(NOTES)), 150)
-    note(f"CuttleNotes: {before} -> {after}, by itself after waiting")
-    shell("svc data enable")
-    crashes()
+    waits()
 
     # A new phone: setup installs what's picked there.
     adb("uninstall", NOTES)
@@ -739,7 +753,8 @@ def downloads():
 
     def under_way():
         seen = nodes()
-        if button := find("Download", seen=seen):
+        # Tapped between two networks, it waits for the next one, then says it's mobile data.
+        if button := find("Download", seen=seen) or find("Try again", seen=seen):
             tap(button)
         return any((match := re.match(r"Downloading (\d+)%", n[0])) and int(match.group(1)) >= 15 for n in seen)
     wait("part of CuttleTube", under_way, 120)
@@ -766,5 +781,74 @@ def downloads():
     note("Everything worked")
 
 
+def old():
+    """The oldest Android there is an app for: every screen, and an install with Android's question."""
+    install("apks/CuttleApps.apk")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    open_app()
+    shot("setup")
+    get_home()
+    wait("CuttleNotes to be offered", lambda: find("Install", near="CuttleNotes"))
+    time.sleep(3)
+    shot("home")
+    for host, words in (("history", "Update history"), ("accounts", "YouTube"), ("changes", "Search every change"), ("checkup", "Check again")):
+        shell(f"am force-stop {PKG}")
+        open_app("-a android.intent.action.VIEW", f"-d shoal://{host}")
+        wait(host, lambda: any(n[0].startswith(words) for n in nodes()))
+        time.sleep(3)
+        shot(host)
+        crashes()
+    shell(f"am force-stop {PKG}")
+    open_app()
+    tap(wait("the settings button", lambda: find("Settings")))
+    wait("Settings", lambda: any(n[0].startswith("Install with") for n in nodes()))
+    shot("settings")
+    for _ in range(4):
+        shell("input swipe 540 1700 540 700 400")
+        time.sleep(1)
+    shot("settings_end")
+    crashes()
+    shell("input keyevent BACK")
+    tap(wait("CuttleNotes in the list", lambda: next((n for n in nodes() if n[0].startswith("CuttleNotes")), None)))
+    wait("CuttleNotes' page", lambda: find("Version"))
+    time.sleep(2)
+    shot("app_page")
+    tap(wait("the button to share it", lambda: find("Share")))
+    wait("its code", lambda: find("Send the link"))
+    shot("share")
+    shell("input keyevent BACK")
+    time.sleep(1.5)
+    tap(wait("its button", lambda: find("Install")))
+    asked = False
+
+    def installed():
+        nonlocal asked
+        if build := build_of(NOTES):
+            return build
+        seen = nodes()
+        if button := find("Download", seen=seen):
+            tap(button)
+        elif any("Do you want to" in n[0] for n in seen):
+            if not asked:
+                shot("android_asks")
+            asked = True
+            if button := next((n for n in seen if n[0].lower() == "install"), None):
+                tap(button)
+        return None
+    note(f"CuttleNotes: None -> {wait('CuttleNotes to install', installed, 240)}")
+    wait("its page to say so", lambda: find("Open"))
+    shot("installed")
+    crashes()
+    note("Everything worked")
+
+
 if __name__ == "__main__":
-    downloads() if sys.argv[1:] == ["downloads"] else main()
+    part = sys.argv[1] if len(sys.argv) > 1 else "all"
+    # A slow emulator's launcher freezes now and then, and Android's message about it covers everything.
+    shell("settings put global hide_error_dialogs 1")
+    if part == "waits":
+        install("apks/CuttleApps.apk")
+        waits(screen_off=True)
+        note("Everything worked")
+    else:
+        {"downloads": downloads, "old": old, "all": main}[part]()
