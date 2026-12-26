@@ -3,6 +3,7 @@
 package io.github.shoalapps.shoal.ui
 
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,14 +17,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -40,7 +47,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.shoalapps.common.ui.LocalisedIcon as Icon
 import io.github.shoalapps.common.ui.LocalisedText as Text
@@ -61,6 +73,19 @@ fun ChangesScreen(onBack: (() -> Unit)?, onApp: (ShoalApp) -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     val entries by remember { derivedStateOf { Changelog.timeline() } }
+    var typed by rememberSaveable { mutableStateOf("") }
+    val words = remember(typed) { ChangeSearch.words(typed) }
+    val days = remember(entries, only, words) {
+        entries.filter { only == null || it.first.packageName == only }
+            .map { (app, note) -> Found(app, note, if (words.isEmpty()) emptyList() else ChangeSearch.matches(note.message.orEmpty(), "${app.name} ${note.build}", words)) }
+            .filter { words.isEmpty() || it.changes.isNotEmpty() }
+            .groupBy { if (it.note.published > 0) dayOf(it.note.published) else 0L }
+    }
+    val list = rememberLazyListState()
+    val focus = LocalFocusManager.current
+    BackHandler(enabled = typed.isNotEmpty()) { typed = "" }
+    // What was found starts at the top, wherever you had scrolled to.
+    LaunchedEffect(words) { if (words.isNotEmpty()) list.scrollToItem(0) }
     val seenBefore = remember { Graph.store.changesSeen.value }
     LaunchedEffect(attempt) {
         loading = true
@@ -89,9 +114,20 @@ fun ChangesScreen(onBack: (() -> Unit)?, onApp: (ShoalApp) -> Unit) {
     }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).wrapContentWidth().widthIn(max = 720.dp),
+            state = list,
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(key = "search") {
+                OutlinedTextField(
+                    value = typed, onValueChange = { typed = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(28.dp),
+                    placeholder = { Text("Search every change") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = { if (typed.isNotEmpty()) IconButton(onClick = { typed = "" }) { Icon(Icons.Rounded.Close, "Clear") } },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                )
+            }
             item(key = "filter") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = only == null, onClick = { only = null }, label = { Text("All") })
@@ -107,16 +143,34 @@ fun ChangesScreen(onBack: (() -> Unit)?, onApp: (ShoalApp) -> Unit) {
                     TextButton(onClick = { attempt++ }) { Text("Try again") }
                 }
             }
-            items(entries.filter { only == null || it.first.packageName == only }, key = { (app, note) -> "${app.packageName}-${note.build}" }) { (app, note) ->
-                Change(app, note, isNew = seenBefore > 0 && note.published > seenBefore, onApp = { onApp(app) })
+            if (words.isNotEmpty() && days.isEmpty() && !loading) item(key = "nothing") {
+                Column(Modifier.padding(horizontal = 4.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("No change mentions that", style = MaterialTheme.typography.titleMedium)
+                    if (LocalConfiguration.current.locales[0].language != "en") Text("Release notes are written in English, so search for English words.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            days.forEach { (day, found) ->
+                if (day > 0) item(key = "day-$day") {
+                    Text(
+                        DateUtils.getRelativeTimeSpanString(day, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_SHOW_DATE).toString(),
+                        Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() }, localise = false,
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                items(found, key = { "${it.app.packageName}-${it.note.build}" }) { (app, note, changes) ->
+                    Change(app, note, changes, words, isNew = seenBefore > 0 && note.published > seenBefore, onApp = { onApp(app) })
+                }
             }
         }
     }
 }
 
-/** One build: its changes in a line each, and in full once tapped. */
+/** A build, and which of its [changes] have what was searched for. */
+private data class Found(val app: ShoalApp, val note: Releases.Note, val changes: List<NoteBlock>)
+
+/** One build: its changes in a line each, and in full once tapped. While searching, the [changes] that were [found][words] in full. */
 @Composable
-private fun Change(app: ShoalApp, note: Releases.Note, isNew: Boolean, onApp: () -> Unit) {
+private fun Change(app: ShoalApp, note: Releases.Note, changes: List<NoteBlock>, words: List<String>, isNew: Boolean, onApp: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val state = Graph.states[app.packageName]
     val held by Graph.store.heldPackages.collectAsState()
@@ -145,9 +199,10 @@ private fun Change(app: ShoalApp, note: Releases.Note, isNew: Boolean, onApp: ()
             }
             val message = note.message.orEmpty()
             if (open) {
-                remember(message) { NotesMarkdown.parse(message) }.forEach { NoteBlockText(it) }
+                remember(message) { NotesMarkdown.parse(message) }.forEach { NoteBlockText(it, words) }
                 TextButton(onClick = onApp) { Text("See this app") }
-            } else ChangeList(remember(message) { NotesMarkdown.titles(message) })
+            } else if (words.isNotEmpty()) changes.forEach { NoteBlockText(it, words) }
+            else ChangeList(remember(message) { NotesMarkdown.titles(message) })
         }
     }
 }

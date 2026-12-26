@@ -336,5 +336,8 @@
   "Only {0} left on this phone.": "Il ne reste que {0} sur ce téléphone.",
   "Keeping a version: {0}": "Version conservée : {0}",
   "It won't update until you turn that off on its page.": "Pas de mise à jour tant que vous ne le désactivez pas sur sa page.",
-  "Pitch black": "Noir absolu"
+  "Pitch black": "Noir absolu",
+  "Search every change": "Rechercher dans tous les changements",
+  "No change mentions that": "Aucun changement n’en parle",
+  "Release notes are written in English, so search for English words.": "Les notes de version sont en anglais : cherchez des mots anglais."
 }

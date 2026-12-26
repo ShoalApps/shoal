@@ -95,8 +95,8 @@ private fun ReleaseNote(note: Releases.Note) {
 }
 
 @Composable
-internal fun NoteBlockText(block: NoteBlock) {
-    val text = styled(block.spans)
+internal fun NoteBlockText(block: NoteBlock, marked: List<String> = emptyList()) {
+    val text = marked(styled(block.spans), marked)
     when (block.kind) {
         NoteBlock.Kind.HEADING -> Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, localise = false)
         NoteBlock.Kind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,6 +104,17 @@ internal fun NoteBlockText(block: NoteBlock) {
             Text(text, Modifier.weight(1f), localise = false)
         }
         NoteBlock.Kind.PARAGRAPH -> Text(text, localise = false)
+    }
+}
+
+/** [text] with [words] standing out in it. */
+@Composable
+private fun marked(text: AnnotatedString, words: List<String>): AnnotatedString {
+    if (words.isEmpty()) return text
+    val mark = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    return buildAnnotatedString {
+        append(text)
+        ChangeSearch.ranges(text.text, words).forEach { addStyle(mark, it.first, it.last + 1) }
     }
 }
 

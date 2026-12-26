@@ -339,5 +339,8 @@
   "Only {0} left on this phone.": "Nog maar {0} vrij op deze telefoon.",
   "Keeping a version: {0}": "Houdt een versie: {0}",
   "It won't update until you turn that off on its page.": "Geen updates totdat je dat op de pagina van de app uitzet.",
-  "Pitch black": "Pikzwart"
+  "Pitch black": "Pikzwart",
+  "Search every change": "Alle wijzigingen doorzoeken",
+  "No change mentions that": "Geen enkele wijziging noemt dat",
+  "Release notes are written in English, so search for English words.": "De release-opmerkingen zijn in het Engels, dus zoek op Engelse woorden."
 }

@@ -365,5 +365,8 @@
   "Only {0} left on this phone.": "Only {0} left on this phone.",
   "Keeping a version: {0}": "Keeping a version: {0}",
   "It won't update until you turn that off on its page.": "It won't update until you turn that off on its page.",
-  "Pitch black": "Pitch black"
+  "Pitch black": "Pitch black",
+  "Search every change": "Search every change",
+  "No change mentions that": "No change mentions that",
+  "Release notes are written in English, so search for English words.": "Release notes are written in English, so search for English words."
 }

@@ -340,5 +340,8 @@
   "Only {0} left on this phone.": "Nur noch {0} auf diesem Handy frei.",
   "Keeping a version: {0}": "Behält eine Version: {0}",
   "It won't update until you turn that off on its page.": "Kein Update, bis du das auf der Seite der App ausschaltest.",
-  "Pitch black": "Tiefschwarz"
+  "Pitch black": "Tiefschwarz",
+  "Search every change": "Alle Änderungen durchsuchen",
+  "No change mentions that": "Keine Änderung erwähnt das",
+  "Release notes are written in English, so search for English words.": "Die Versionshinweise sind auf Englisch, suche also nach englischen Wörtern."
 }
