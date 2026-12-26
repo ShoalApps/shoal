@@ -87,6 +87,11 @@ class Store(context: Context) {
         get() = prefs.getLong("lastCheck", 0)
         set(value) = prefs.edit().putLong("lastCheck", value).apply()
 
+    /** When the hourly check last ran by itself. */
+    var lastHourly: Long
+        get() = prefs.getLong("lastHourly", 0)
+        set(value) = prefs.edit().putLong("lastHourly", value).apply()
+
     private val historySerializer = ListSerializer(HistoryEntry.serializer())
     private val _history = MutableStateFlow(prefs.getString("history", null)?.let { runCatching { json.decodeFromString(historySerializer, it) }.getOrNull() } ?: emptyList())
     /** Installs, updates and failures, newest first. */

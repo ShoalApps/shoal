@@ -30,6 +30,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val s = Graph.store.settings.value
         if (!s.autoUpdate) return Result.success()
+        Graph.store.lastHourly = System.currentTimeMillis()
         // Android counts a connection before it has made sure it reaches the internet, just after the phone wakes for example.
         if (!NetworkPolicy.online() && runAttemptCount < 3) return Result.retry().also { log("the connection isn't ready yet") }
         if (!NetworkPolicy.allowed()) return Result.success().also { log("nothing may be downloaded now") }
