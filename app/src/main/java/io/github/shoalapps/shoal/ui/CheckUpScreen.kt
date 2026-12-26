@@ -16,6 +16,7 @@ import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -127,7 +129,8 @@ fun CheckUpScreen(onBack: () -> Unit) {
         ) {
             item(key = "verdict") {
                 val card = if (wrong > 0) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer
-                Surface(shape = RoundedCornerShape(28.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+                val words = if (wrong > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer
+                Surface(shape = RoundedCornerShape(28.dp), color = card, contentColor = words, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             when { answers == null -> "Checking…"; wrong == 0 -> "Everything's working"; wrong == 1 -> "1 thing to look at"; else -> "$wrong things to look at" },
@@ -143,7 +146,7 @@ fun CheckUpScreen(onBack: () -> Unit) {
                                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Cuttle Apps", text))
                                 // Newer Android says so itself.
                                 if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, AppLanguage.translate("Copied"), Toast.LENGTH_SHORT).show()
-                            }, enabled = answers != null) { Text("Copy report") }
+                            }, enabled = answers != null, colors = ButtonDefaults.outlinedButtonColors(contentColor = words), border = BorderStroke(1.dp, words.copy(alpha = .5f))) { Text("Copy report") }
                         }
                     }
                 }
