@@ -29,7 +29,7 @@ object CheckUp {
         val batteryUnlimited: Boolean = true,
         val notifications: Boolean = true,
         val automatic: Boolean = true,
-        /** When the hourly check last ran, or 0, and how long Cuttle Apps has been installed. */
+        /** When the hourly check last ran, or 0, and how long this version has been installed: updating it starts the count again. */
         val lastHourly: Long = 0,
         val installedFor: Long = 0,
         val space: Long = Long.MAX_VALUE,
@@ -56,7 +56,7 @@ object CheckUp {
             notifications = NotificationManagerCompat.from(context).areNotificationsEnabled(),
             automatic = settings.autoUpdate,
             lastHourly = Graph.store.lastHourly,
-            installedFor = runCatching { now - context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime }.getOrDefault(0),
+            installedFor = runCatching { now - context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0),
             space = context.cacheDir.usableSpace,
             held = Catalog.apps.filter { it.packageName in Graph.store.heldPackages.value }.map { it.name },
         )
