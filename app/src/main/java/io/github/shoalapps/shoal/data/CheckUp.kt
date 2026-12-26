@@ -83,7 +83,7 @@ object CheckUp {
             else {
                 val late = now - lastHourly > LATE && installedFor > LATE
                 when {
-                    backgroundBlocked -> add(Finding("Android blocks it in the background", "The hourly check can't run. On the next page, find Battery and choose Unrestricted.", Fix.APP_PAGE))
+                    backgroundBlocked -> add(Finding("Android blocks Cuttle Apps in the background", "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.", Fix.APP_PAGE))
                     !batteryUnlimited -> add(Finding("Battery optimisation is on", "Android can put off the hourly check, sometimes for days.", Fix.BATTERY))
                     else -> add(Finding("No battery limits"))
                 }

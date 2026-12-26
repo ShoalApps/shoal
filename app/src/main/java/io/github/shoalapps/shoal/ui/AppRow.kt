@@ -12,6 +12,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -88,11 +89,9 @@ internal fun AppRow(app: ShoalApp, state: AppState, highlighted: Boolean, select
     val size = Graph.downloadSize(app)?.takeIf { !busy }?.let { Formatter.formatShortFileSize(context, it) }
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = when {
-            selected -> MaterialTheme.colorScheme.secondaryContainer
-            highlighted -> MaterialTheme.colorScheme.primaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-        },
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // An outline, as the words on it have to stay readable in every palette.
+        border = if (selected || highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = modifier.fillMaxWidth().testTag("app-${app.packageName}").semantics { if (selected) this.selected = true },
     ) {
         Column(

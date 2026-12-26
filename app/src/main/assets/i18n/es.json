@@ -314,8 +314,6 @@
   "Without this, it can't update anything.": "Sin esto no puede actualizar nada.",
   "Automatic updates are off": "Las actualizaciones automáticas están desactivadas",
   "Cuttle Apps only looks for updates while it's open.": "Cuttle Apps solo busca actualizaciones mientras está abierto.",
-  "Android blocks it in the background": "Android lo bloquea en segundo plano",
-  "The hourly check can't run. On the next page, find Battery and choose Unrestricted.": "La revisión de cada hora no puede ejecutarse. En la página siguiente, busca Batería y elige Sin restricciones.",
   "Battery optimisation is on": "La optimización de batería está activada",
   "Android can put off the hourly check, sometimes for days.": "Android puede aplazar la revisión de cada hora, a veces durante días.",
   "No battery limits": "Sin límites de batería",
@@ -340,5 +338,7 @@
   "No change mentions that": "Ningún cambio lo menciona",
   "Release notes are written in English, so search for English words.": "Las notas de la versión están en inglés, así que busca palabras en inglés.",
   "See what to do": "Ver qué hacer",
-  "Not now": "Ahora no"
+  "Not now": "Ahora no",
+  "Android blocks Cuttle Apps in the background": "Android bloquea Cuttle Apps en segundo plano",
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "La comprobación de cada hora no puede ejecutarse. En los ajustes de Android para Cuttle Apps, busca Batería y elige Sin restricciones."
 }

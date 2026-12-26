@@ -318,8 +318,6 @@
   "Without this, it can't update anything.": "Zonder dit kan er niets worden bijgewerkt.",
   "Automatic updates are off": "Automatische updates staan uit",
   "Cuttle Apps only looks for updates while it's open.": "Cuttle Apps zoekt alleen updates als het open is.",
-  "Android blocks it in the background": "Android blokkeert het op de achtergrond",
-  "The hourly check can't run. On the next page, find Battery and choose Unrestricted.": "De controle elk uur kan niet draaien. Zoek op de volgende pagina Batterij en kies Onbeperkt.",
   "Battery optimisation is on": "Batterijoptimalisatie staat aan",
   "Android can put off the hourly check, sometimes for days.": "Android kan de controle elk uur uitstellen, soms dagenlang.",
   "No battery limits": "Geen batterijbeperkingen",
@@ -344,5 +342,7 @@
   "No change mentions that": "Geen enkele wijziging noemt dat",
   "Release notes are written in English, so search for English words.": "De release-opmerkingen zijn in het Engels, dus zoek op Engelse woorden.",
   "See what to do": "Bekijk wat je kunt doen",
-  "Not now": "Niet nu"
+  "Not now": "Niet nu",
+  "Android blocks Cuttle Apps in the background": "Android blokkeert Cuttle Apps op de achtergrond",
+  "The hourly check can't run. In Android's settings for Cuttle Apps, find Battery and choose Unrestricted.": "De controle van elk uur kan niet draaien. Zoek in de Android-instellingen voor Cuttle Apps naar Batterij en kies Onbeperkt."
 }
