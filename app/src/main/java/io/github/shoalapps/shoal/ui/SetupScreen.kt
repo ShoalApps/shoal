@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -15,27 +16,34 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -44,6 +52,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import io.github.shoalapps.shoal.Graph
 import io.github.shoalapps.common.ui.LocalisedText as Text
 import io.github.shoalapps.shoal.data.Catalog
+import io.github.shoalapps.shoal.data.ShoalApp
 
 private fun battery(context: Context, pkg: String) =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg)
@@ -74,6 +83,24 @@ private fun Choice(title: String, why: String, on: Boolean, onChange: (Boolean) 
     }
 }
 
+/** An app to install along with the others picked. */
+@Composable
+private fun Pick(app: ShoalApp, on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        BubblingIcon(app, 44.dp)
+        Column(Modifier.weight(1f)) {
+            Text(app.name, localise = false, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(app.description, style = MaterialTheme.typography.bodySmall)
+            Graph.downloadSize(app)?.let { Text(Formatter.formatShortFileSize(context, it), localise = false, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        }
+        Checkbox(on, onCheckedChange = null)
+    }
+}
+
 /** What Cuttle Apps needs from Android to keep the apps updated. Everything can be skipped. */
 @Composable
 fun SetupScreen(onDone: () -> Unit) {
@@ -101,6 +128,12 @@ fun SetupScreen(onDone: () -> Unit) {
     }
     tick.let { }
     val others = Catalog.apps.filter { it != Catalog.manager && it.packageName.let { p -> runCatching { context.packageManager.getPackageInfo(p, 0) }.isSuccess } }
+    val offered = Catalog.apps - Catalog.manager - others.toSet()
+    var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val picks = offered.filter { it.packageName in picked }
+    val download = rememberDownloader()
+    LaunchedEffect(Unit) { Graph.checkIfStale() }
+    val allowed = listOf(context.packageManager.canRequestPackageInstalls(), battery(context, context.packageName), notificationsAllowed(context))
     Scaffold { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -108,6 +141,14 @@ fun SetupScreen(onDone: () -> Unit) {
         ) {
             Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Set up Cuttle Apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                FishBar(progress = allowed.count { it } / allowed.size.toFloat(), behind = MaterialTheme.colorScheme.background)
+                if (offered.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 16.dp)) {
+                        Text("Pick your apps", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("They're installed once you finish here.", Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp), style = MaterialTheme.typography.bodyMedium)
+                        offered.forEach { app -> Pick(app, app in picks) { on -> picked = if (on) picked + app.packageName else picked - app.packageName } }
+                    }
+                }
                 Text("A few things Android needs you to allow, so your apps stay up to date by themselves. You can change any of them later.", style = MaterialTheme.typography.bodyLarge)
                 Step("Install and update apps", "Lets Cuttle Apps install the apps and their updates. Without this, it can't update anything.", context.packageManager.canRequestPackageInstalls(), "Allow") {
                     open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri), Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
@@ -137,7 +178,10 @@ fun SetupScreen(onDone: () -> Unit) {
                         }
                     }
                 }
-                Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Finish") }
+                Button(
+                    onClick = { if (picks.isEmpty()) onDone() else download(picks) { Graph.startInstallAll(picks, it); onDone() } },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text(when (picks.size) { 0 -> "Finish"; 1 -> "Install 1 app"; else -> "Install ${picks.size} apps" }) }
             }
         }
     }

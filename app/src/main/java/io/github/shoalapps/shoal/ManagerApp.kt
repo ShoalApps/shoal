@@ -230,10 +230,18 @@ object Graph {
     var updatingAll by mutableStateOf(false)
         private set
 
-    fun startUpdateAll(mobileData: Boolean = false) {
+    fun startUpdateAll(mobileData: Boolean = false) = startSeveral { updateAll(mobileData = mobileData) }
+
+    /** Installs the apps picked during setup, one after another. */
+    fun startInstallAll(apps: List<ShoalApp>, mobileData: Boolean = false) = startSeveral {
+        // One may have been installed from its own button while it waited its turn.
+        for (a in apps) if (state(a).installed == null) install(a, mobileData = mobileData)
+    }
+
+    private fun startSeveral(work: suspend () -> Unit) {
         if (updatingAll) return
         updatingAll = true
-        updateAllJob = scope.launch { try { updateAll(mobileData = mobileData) } finally { updatingAll = false } }
+        updateAllJob = scope.launch { try { work() } finally { updatingAll = false } }
         DownloadService.start(app)
     }
 
@@ -407,11 +415,14 @@ object Graph {
         }
         if (waiting.isEmpty()) return
         val visit = visits
+        // One handed to Android from now on hasn't been answered yet.
+        val unanswered = waiting.toMap()
         scope.launch {
             kotlinx.coroutines.delay(2_000)
             // Another install screen (Play Protect, a second confirmation) came up meanwhile: keep waiting.
             if (visibleSince != visit || visits != visit) return@launch
-            for ((pkg, session) in waiting.toMap()) {
+            for ((pkg, session) in unanswered) {
+                if (waiting[pkg] != session) continue
                 val app = Catalog.of(pkg) ?: continue
                 abandon(session)
                 waiting.remove(pkg)

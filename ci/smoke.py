@@ -533,6 +533,27 @@ def main():
     # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
     if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
         fail("the hourly check couldn't start")
+
+    # A new phone: setup installs what's picked there.
+    adb("uninstall", NOTES)
+    shell(f"pm clear {PKG}")
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+    open_app()
+
+    def offered():
+        seen = nodes()
+        if button := find("No thanks", seen=seen):
+            tap(button)
+            return None
+        return find("Pick your apps", seen=seen) and find("CuttleNotes", seen=seen)
+    tap(wait("setup to offer the apps", offered))
+    time.sleep(2)
+    shot("picking")
+    tap(scroll_to("Install 1 app"))
+    finish_install("Install", None)
+    shot("picked")
+
     note(shell("logcat -d -s CuttleApps"))
     note("Everything worked")
 
