@@ -670,7 +670,8 @@ def main():
     shell(f"monkey -p {NOTES} -c android.intent.category.LAUNCHER 1")
     time.sleep(5)
     process = shell(f"pidof {NOTES}").strip()
-    shell("svc wifi enable; svc data enable")
+    # Mobile data only comes back afterwards, or the check could run on that and leave the download for Wi-Fi.
+    shell("svc wifi enable")
     wait("a connection", lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity | grep 'Active default network'")))
     time.sleep(8)
     # Android holds back an app that isn't on screen, so its first check is started here.
@@ -688,6 +689,7 @@ def main():
     run_jobs()
     after = wait("the update once it's not in use", lambda: (lambda build: build != before and build)(build_of(NOTES)), 150)
     note(f"CuttleNotes: {before} -> {after}, by itself after waiting")
+    shell("svc data enable")
     crashes()
 
     # A new phone: setup installs what's picked there.

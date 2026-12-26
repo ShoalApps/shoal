@@ -46,10 +46,12 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val method = Installer.pick(applicationContext, s.installMethod)
         val silent = pending.filter { method != Installer.Method.STANDARD || it != Catalog.manager && Installer.canUpdateQuietly(applicationContext, it) }
         if (!NetworkPolicy.downloadsAllowed()) {
+            log("${silent.map { it.name }} can go in by themselves, but not on this connection")
             // The silent ones go in once there's Wi-Fi, so there's nothing to say about them yet.
             announce(pending - silent.toSet())
             return Result.success()
         }
+        log("${silent.map { it.name }} can go in by themselves")
         val changes = pending.associateWith { Changelog.changes(it, Graph.states[it.packageName]?.installed, build(it)) }
         val (self, others) = silent.filter { worthTrying(Graph.store.backgroundTry(it.packageName), build(it), System.currentTimeMillis()) }.partition { it == Catalog.manager }
         others.forEach { install(it) }
