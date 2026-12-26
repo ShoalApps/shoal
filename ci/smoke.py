@@ -432,8 +432,8 @@ def main():
     shell("settings put global animator_duration_scale 0")
     shell(f"am force-stop {PKG}")
     open_app()
-    # On a fast connection it could all arrive between two looks at the screen. This is about 4 MB a second.
-    adb("emu", "network", "speed", "30000")
+    # On a fast connection it could all arrive between two looks at the screen. This is about 2 MB a second.
+    adb("emu", "network", "speed", "15000")
     tap(wait("CuttleTube to be offered again", lambda: find("Install", near="CuttleTube")))
     reached = wait("part of CuttleTube", far_enough, 240)
     shell(f"am force-stop {PKG}")
