@@ -120,11 +120,18 @@ object Releases {
     /** The notes of an app's recent builds. [Changelog] keeps them, so this isn't asked at every check. */
     suspend fun notes(http: OkHttpClient, app: ShoalApp): List<Note> = withContext(Dispatchers.IO) {
         check(NetworkPolicy.allowed()) { "Release notes need an allowed network" }
-        val request = Request.Builder()
-            .url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=30")
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@withContext feed(http, app)
+        try {
+            listed(http, app)
+        } catch (e: java.io.IOException) {
+            android.util.Log.w("CuttleApps", "GitHub's API gave no notes for ${app.name}, so its feed is read: $e")
+            feed(http, app)
+        }
+    }
+
+    /** From GitHub's API, which says the most about each build. */
+    private fun listed(http: OkHttpClient, app: ShoalApp): List<Note> =
+        http.newCall(Request.Builder().url("https://api.github.com/repos/${repoOf(app)}/releases?per_page=30").build()).execute().use { response ->
+            if (!response.isSuccessful) throw java.io.IOException("Answer ${response.code}")
             val entries = org.json.JSONArray(response.body?.string() ?: error("Missing release notes"))
             (0 until entries.length()).mapNotNull { index ->
                 val entry = entries.getJSONObject(index)
@@ -133,9 +140,8 @@ object Releases {
                 Note(build, releaseMessage(entry.optString("body", "")), published, entry.optBoolean("prerelease"))
             }.distinctBy { it.build }.sortedByDescending { it.build }
         }
-    }
 
-    /** For when GitHub's API has answered too many people at this address. */
+    /** For when GitHub's API can't be reached, or has answered too many people at this address. */
     private fun feed(http: OkHttpClient, app: ShoalApp): List<Note> =
         http.newCall(Request.Builder().url("https://github.com/${repoOf(app)}/releases.atom").build()).execute().use { response ->
             check(response.isSuccessful) { "Couldn't load release notes" }

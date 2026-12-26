@@ -68,7 +68,9 @@ object Changelog {
         val (lastBuild, lastTime) = asked[app.packageName] ?: (null to 0L)
         val now = System.currentTimeMillis()
         if (!again && known != null && lastBuild == build && now - lastTime < 60 * 60 * 1000L) return@withLock
-        val fresh = Releases.notes(Graph.http, app)
+        val fresh = try { Releases.notes(Graph.http, app) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("CuttleApps", "No release notes for ${app.name}", e); throw e }
         // What was known before says which builds are pre-releases, and goes further back, than GitHub's feed does.
         val found = (fresh.map { note -> note.copy(prerelease = note.prerelease && known?.find { it.build == note.build }?.prerelease != false) } + known.orEmpty())
             .distinctBy { it.build }.sortedByDescending { it.build }.take(KEPT)

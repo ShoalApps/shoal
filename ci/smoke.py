@@ -44,6 +44,7 @@ def note(message):
 def fail(message):
     shot("failed")
     note(f"FAILED: {message}")
+    note(shell("logcat -d -s CuttleApps"))
     note(shell("logcat -d -t 400"))
     sys.exit(1)
 
@@ -498,6 +499,7 @@ def main():
     # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
     if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
         fail("the hourly check couldn't start")
+    note(shell("logcat -d -s CuttleApps"))
     note("Everything worked")
 
 
