@@ -93,7 +93,9 @@ def find(text, near=None, seen=None):
         rows = [n for n in seen if n[0].startswith(near)]
         if not rows:
             return None
-        matches = [n for n in matches if rows[0][3] - 60 <= n[2] <= rows[0][4] + 60]
+        # A card's button sits at its middle, which is well below its title when its words take several lines.
+        matches = [n for n in matches if rows[0][3] - 60 <= n[2] <= rows[0][4] + 150]
+        matches.sort(key=lambda n: abs(n[2] - rows[0][2]))
     return matches[0] if matches else None
 
 
@@ -298,6 +300,12 @@ def main():
     wait("CuttleNotes' page", lambda: find("Version"))
     time.sleep(2)
     shot("app_page")
+    tap(wait("the button to share it", lambda: find("Share")))
+    wait("its code", lambda: find("Send the link"))
+    time.sleep(1)
+    shot("share")
+    shell("input keyevent BACK")
+    time.sleep(1.5)
     tap(wait("its pictures", lambda: next((n for n in nodes() if n[0].startswith("Picture 1 of")), None)))
     shot("picture")
     shell("input keyevent BACK")
