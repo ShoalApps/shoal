@@ -493,6 +493,24 @@ def main():
     tap(wait("that notification", lambda: find("Updated Cuttle Apps")))
     wait("Cuttle Apps to open from it", lambda: PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity"), 30)
 
+    # As wide as a tablet, there's room for two panes.
+    shell("wm size 2560x1600")
+    shell("wm density 320")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    get_home()
+    wait("what's new beside the list", lambda: find("All") and find("Settings"))
+    time.sleep(2)
+    shot("wide")
+    tap(min((n for n in nodes() if n[0].startswith("CuttleNotes")), key=lambda n: n[1]))
+    wait("CuttleNotes' page beside the list", lambda: find("Version") and find("Settings"))
+    time.sleep(2)
+    shot("wide_app")
+    shell("input keyevent BACK")
+    wait("what's new again", lambda: find("All") and not find("Version"))
+    shell("wm size reset")
+    shell("wm density reset")
+
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
     shell(f"am force-stop {PKG}")
