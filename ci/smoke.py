@@ -44,6 +44,7 @@ def note(message):
 def fail(message):
     shot("failed")
     note(f"FAILED: {message}")
+    note(shell("logcat -d -s CuttleApps"))
     note(shell("logcat -d -t 400"))
     sys.exit(1)
 
@@ -449,6 +450,23 @@ def main():
     wait("the widget to see it's done", lambda: on_widget("All your apps are up to date"))
     shot("widget_done")
 
+    # The Quick Settings tile, which starts the update.
+    tile = f"{PKG}/.widget.UpdateTile"
+    adb("uninstall", NOTES)
+    install("older/Squill.apk", "-i", PKG)
+    before = build_of(NOTES)
+    shell(f"cmd statusbar add-tile {tile}")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    wait("an update for the tile", lambda: find("Update", near="CuttleNotes"))
+    shell("input keyevent HOME")
+    shell("cmd statusbar expand-settings")
+    time.sleep(4)
+    shot("tile")
+    wait("the tile to show the update", lambda: any("1 update ready" in n[0] for n in nodes()), 30)
+    shell(f"cmd statusbar click-tile {tile}")
+    finish_install("Update", before)
+
     # Cuttle Apps replacing itself, which closes it. The same build does here.
     shell("cmd notification cancel_all")
     install("apks/CuttleApps.apk", "-r")
@@ -481,6 +499,7 @@ def main():
     # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
     if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
         fail("the hourly check couldn't start")
+    note(shell("logcat -d -s CuttleApps"))
     note("Everything worked")
 
 

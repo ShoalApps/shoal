@@ -93,11 +93,12 @@ class ShoalWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ShoalWidget()
 }
 
-/** Remembers how many updates are waiting, and refreshes the widget. */
+/** Remembers how many updates are waiting, and refreshes the widget and the tile. */
 suspend fun recordUpdates(context: Context, count: Int) {
     context.getSharedPreferences("widget", Context.MODE_PRIVATE).edit().putInt("updates", count).apply()
     refreshes.intValue++
     runCatching { ShoalWidget().updateAll(context) }
+    runCatching { android.service.quicksettings.TileService.requestListeningState(context, android.content.ComponentName(context, UpdateTile::class.java)) }
 }
 
 
