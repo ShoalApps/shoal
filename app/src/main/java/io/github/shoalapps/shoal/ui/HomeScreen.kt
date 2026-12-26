@@ -81,12 +81,14 @@ private sealed interface HomeItem {
 
     data object Tide : HomeItem { override val key = "tide" }
     data object Method : HomeItem { override val key = "method" }
+    data object Notice : HomeItem { override val key = "notice" }
     data class Header(val title: String) : HomeItem { override val key = "header-$title" }
     data class Row(val app: ShoalApp) : HomeItem { override val key = app.packageName }
 }
 
+/** The apps and how they stand. [beside] is the app whose page is open next to the list, if there's room for both. */
 @Composable
-fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}, onApp: (ShoalApp) -> Unit = {}, updateAsked: Boolean = false, onUpdateStarted: () -> Unit = {}) {
+fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Unit = {}, onChanges: () -> Unit = {}, onApp: (ShoalApp) -> Unit = {}, onCheckUp: () -> Unit = {}, beside: String? = null, updateAsked: Boolean = false, onUpdateStarted: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by Graph.store.settings.collectAsState()
@@ -116,6 +118,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
     val problem = sharedProblem(Catalog.apps.map(::stateOf))
     // Only promised when that's known for each of them.
     val current = installed.all { stateOf(it).run { latest != null && !updateAvailable } }
+    val notice = rememberNotice(method)
     val items = buildList {
         fun group(title: String, apps: List<ShoalApp>) {
             if (apps.isEmpty()) return
@@ -124,6 +127,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
         }
         add(HomeItem.Tide)
         if (methodNeedsFixing(settings.installMethod, shizuku, method)) add(HomeItem.Method)
+        if (notice != null) add(HomeItem.Notice)
         group("Ready to update", ready)
         group(if (current) "Up to date" else "Installed", installed)
         group("Not installed", groups[HomeGroup.NOT_INSTALLED].orEmpty())
@@ -179,6 +183,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
                 items(items, key = { it.key }, contentType = { it::class }) { item ->
                     when (item) {
                         HomeItem.Method -> MethodCard(settings.installMethod, shizuku, methodKey + Graph.methodVersion) { methodKey++ }
+                        HomeItem.Notice -> notice?.let { NoticeCard(it, Modifier.animateItem(), onCheckUp) }
                         HomeItem.Tide -> TideCard(
                             problem, ready.size, current, settings.wifiOnly, settings.autoUpdate, silent = method != null && method != Installer.Method.STANDARD,
                             onUpdateAll = { download(ready) { Graph.startUpdateAll(it) } },
@@ -188,7 +193,7 @@ fun HomeScreen(highlight: String?, onSettings: () -> Unit, onAccounts: () -> Uni
                             modifier = Modifier.animateItem().padding(top = 8.dp).semantics { heading() },
                         )
                         is HomeItem.Row -> AppRow(
-                            item.app, stateOf(item.app), item.app.packageName == highlight, item.app.packageName in heldPackages,
+                            item.app, stateOf(item.app), item.app.packageName == highlight, item.app.packageName == beside, item.app.packageName in heldPackages,
                             showMessage = problem == null, onInstall = { download(listOf(item.app)) { Graph.startInstall(item.app, it) } }, onOpen = { onApp(item.app) }, modifier = Modifier.animateItem(),
                         )
                     }
