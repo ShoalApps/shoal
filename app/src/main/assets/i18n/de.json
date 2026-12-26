@@ -34,7 +34,7 @@
   "Check for updates": "Nach Updates suchen",
   "Check now": "Jetzt prüfen",
   "Checking…": "Wird geprüft …",
-  "Choose a channel": "Wählen Sie einen Kanal",
+  "Choose a channel": "Kanal wählen",
   "Choose app language": "App-Sprache wählen",
   "Choose channel": "Kanal auswählen",
   "Close": "Schließen",
@@ -70,7 +70,7 @@
   "Installing": "Installieren",
   "Installing…": "Wird installiert …",
   "Installs and updates the Cuttle apps": "Installiert und aktualisiert die Cuttle-Apps",
-  "Keep it": "Halten Sie es",
+  "Keep it": "Behalten",
   "Know what changed": "Wissen, was sich geändert hat",
   "Legal": "Rechtliches",
   "Let's dive in": "Lassen Sie uns eintauchen",
@@ -339,5 +339,6 @@
   "Space is running low": "Der Speicherplatz wird knapp",
   "Only {0} left on this phone.": "Nur noch {0} auf diesem Handy frei.",
   "Keeping a version: {0}": "Behält eine Version: {0}",
-  "It won't update until you turn that off on its page.": "Kein Update, bis du das auf der Seite der App ausschaltest."
+  "It won't update until you turn that off on its page.": "Kein Update, bis du das auf der Seite der App ausschaltest.",
+  "Pitch black": "Tiefschwarz"
 }

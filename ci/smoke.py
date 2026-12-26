@@ -539,6 +539,15 @@ def main():
     tap(find("Einstellungen"))
     time.sleep(2)
     shot("german_settings")
+    shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ja")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    wait("the list in Japanese", lambda: find("設定"))
+    time.sleep(2)
+    shot("japanese")
+    tap(find("設定"))
+    time.sleep(2)
+    shot("japanese_settings")
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
     # The check-up finds what's in the way, and the button for it helps.

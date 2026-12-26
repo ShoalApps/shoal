@@ -33,7 +33,7 @@
   "Check for updates": "Naar updates zoeken",
   "Check now": "Nu controleren",
   "Checking…": "Controleren…",
-  "Choose a channel": "Een kanaal kiezen",
+  "Choose a channel": "Kies een kanaal",
   "Choose app language": "App-taal kiezen",
   "Choose channel": "Kanaal kiezen",
   "Close": "Sluiten",
@@ -69,7 +69,7 @@
   "Installing": "Installeren",
   "Installing…": "Installeren…",
   "Installs and updates the Cuttle apps": "Installeert en updatet de Cuttle-apps",
-  "Keep it": "Hou het maar.",
+  "Keep it": "Bewaren",
   "Know what changed": "Weet wat er veranderd is.",
   "Legal": "Juridisch",
   "Let's dive in": "Laten we erin duiken.",
@@ -338,5 +338,6 @@
   "Space is running low": "Er is weinig ruimte over",
   "Only {0} left on this phone.": "Nog maar {0} vrij op deze telefoon.",
   "Keeping a version: {0}": "Houdt een versie: {0}",
-  "It won't update until you turn that off on its page.": "Geen updates totdat je dat op de pagina van de app uitzet."
+  "It won't update until you turn that off on its page.": "Geen updates totdat je dat op de pagina van de app uitzet.",
+  "Pitch black": "Pikzwart"
 }

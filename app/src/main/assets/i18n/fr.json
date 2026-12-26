@@ -68,7 +68,7 @@
   "Installing": "Installation",
   "Installing…": "Installation…",
   "Installs and updates the Cuttle apps": "Installe et met à jour les applis Cuttle",
-  "Keep it": "Gardez-le.",
+  "Keep it": "La garder",
   "Know what changed": "Savoir ce qui a changé",
   "Legal": "Mentions légales",
   "Let's dive in": "Allons-y.",
@@ -335,5 +335,6 @@
   "Space is running low": "L'espace commence à manquer",
   "Only {0} left on this phone.": "Il ne reste que {0} sur ce téléphone.",
   "Keeping a version: {0}": "Version conservée : {0}",
-  "It won't update until you turn that off on its page.": "Pas de mise à jour tant que vous ne le désactivez pas sur sa page."
+  "It won't update until you turn that off on its page.": "Pas de mise à jour tant que vous ne le désactivez pas sur sa page.",
+  "Pitch black": "Noir absolu"
 }
