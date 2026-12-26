@@ -644,20 +644,38 @@ def main():
             note(shell(" ".join(["cmd jobscheduler run -f", f"-n {space}" if space else "", PKG, job])))
         return jobs
 
-    # An update that arrives while CuttleNotes is being used waits, as it would close it.
+    run_jobs()
+    time.sleep(10)
+    crashes()
+    worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
+    note(worker)
+    # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
+    if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
+        fail("the hourly check couldn't start")
+
+    # An update that arrives while CuttleNotes is being used waits, as it would close it. WorkManager only runs
+    # the hourly check early the first time, so this starts afresh, and it can't begin until there's a connection.
     adb("uninstall", NOTES)
-    shell("input keyevent HOME")
+    shell(f"pm clear {PKG}")
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
     install("older/Squill.apk", "-i", PKG)
+    shell(f"pm grant {NOTES} android.permission.POST_NOTIFICATIONS")
     before = build_of(NOTES)
+    shell("logcat -c")
+    shell("svc wifi disable; svc data disable")
+    time.sleep(5)
+    open_app()
     shell(f"monkey -p {NOTES} -c android.intent.category.LAUNCHER 1")
     time.sleep(5)
     process = shell(f"pidof {NOTES}").strip()
-    run_jobs()
-    wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 150)
+    shell("svc wifi enable; svc data enable")
+    wait("the update to wait", lambda: "CuttleNotes is in use" in shell("logcat -d -s CuttleApps"), 180)
     if build_of(NOTES) != before or not process or shell(f"pidof {NOTES}").strip() != process:
         fail("CuttleNotes was closed while in use")
     shell("input keyevent HOME")
     open_app()
+    get_home()
     wait("the list to say it waits", lambda: find("Updates by itself once you're not using it"))
     shot("update_waits")
     shell("input keyevent HOME")
@@ -666,11 +684,6 @@ def main():
     after = wait("the update once it's not in use", lambda: (lambda build: build != before and build)(build_of(NOTES)), 150)
     note(f"CuttleNotes: {before} -> {after}, by itself after waiting")
     crashes()
-    worker = shell("logcat -d WM-WorkerWrapper:* WM-WorkerFactory:* '*:S'")
-    note(worker)
-    # The widget's library keeps a job of its own years ahead that isn't meant to run, so only ours counts.
-    if re.search(r"Could not (instantiate|create Worker) io\.github\.shoalapps", worker):
-        fail("the hourly check couldn't start")
 
     # A new phone: setup installs what's picked there.
     adb("uninstall", NOTES)
