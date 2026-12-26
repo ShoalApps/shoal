@@ -511,6 +511,18 @@ def main():
     shell("wm size reset")
     shell("wm density reset")
 
+    # In German, the main screens shouldn't fall back to English.
+    shell(f"cmd locale set-app-locales {PKG} --user 0 --locales de")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    wait("the list in German", lambda: find("Einstellungen") and (find("Installiert") or find("Aktuell")))
+    time.sleep(2)
+    shot("german")
+    tap(find("Einstellungen"))
+    time.sleep(2)
+    shot("german_settings")
+    shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
+
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
     shell(f"am force-stop {PKG}")
