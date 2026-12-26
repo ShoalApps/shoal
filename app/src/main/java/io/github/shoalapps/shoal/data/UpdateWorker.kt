@@ -29,10 +29,13 @@ import java.util.concurrent.TimeUnit
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val s = Graph.store.settings.value
-        // Without a connection there's another chance within the hour.
-        if (!s.autoUpdate || !NetworkPolicy.allowed()) return Result.success()
-        if (!Graph.check() && runAttemptCount < 3) return Result.retry()
+        if (!s.autoUpdate) return Result.success()
+        // Android counts a connection before it has made sure it reaches the internet, just after the phone wakes for example.
+        if (!NetworkPolicy.online() && runAttemptCount < 3) return Result.retry().also { log("the connection isn't ready yet") }
+        if (!NetworkPolicy.allowed()) return Result.success().also { log("nothing may be downloaded now") }
+        if (!Graph.check() && runAttemptCount < 3) return Result.retry().also { log("GitHub didn't answer for every app") }
         val pending = Catalog.apps.filter { Graph.eligible(it) }
+        log("updates for ${pending.map { it.name }}")
         if (pending.isEmpty()) return Result.success()
         pending.forEach { Changelog.tryLoad(it, build(it)) }
         val method = Installer.pick(applicationContext, s.installMethod)
@@ -57,6 +60,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         self.forEach { install(it) }
         return Result.success()
     }
+
+    private fun log(what: String) { android.util.Log.i("CuttleApps", "Hourly check, $what") }
 
     private fun build(app: ShoalApp) = Graph.states[app.packageName]?.latest?.build ?: 0
 

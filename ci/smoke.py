@@ -44,7 +44,9 @@ def note(message):
 def fail(message):
     shot("failed")
     note(f"FAILED: {message}")
-    note(shell("logcat -d -s CuttleApps"))
+    note(shell("logcat -d -s CuttleApps WM-WorkerWrapper WM-SystemJobScheduler WM-GreedyScheduler"))
+    # Why Android hasn't started the hourly check, if it hasn't.
+    note("\n".join(shell(f"dumpsys jobscheduler {PKG}").splitlines()[:80]))
     note(shell("logcat -d -t 400"))
     sys.exit(1)
 
@@ -510,6 +512,18 @@ def main():
     wait("what's new again", lambda: find("All") and not find("Version"))
     shell("wm size reset")
     shell("wm density reset")
+
+    # In German, the main screens shouldn't fall back to English.
+    shell(f"cmd locale set-app-locales {PKG} --user 0 --locales de")
+    shell(f"am force-stop {PKG}")
+    open_app()
+    wait("the list in German", lambda: find("Einstellungen") and (find("Installiert") or find("Aktuell")))
+    time.sleep(2)
+    shot("german")
+    tap(find("Einstellungen"))
+    time.sleep(2)
+    shot("german_settings")
+    shell(f"cmd locale set-app-locales {PKG} --user 0 --locales ''")
 
     # Dark, and the hourly check as Android would start it.
     shell("cmd uimode night yes")
